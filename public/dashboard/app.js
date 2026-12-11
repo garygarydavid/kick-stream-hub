@@ -95,6 +95,8 @@ async function loadHome() {
       const chatOk = events.includes("chat.message.sent");
       html = `<p class="ok">Connected as <b>${esc(k.broadcaster_name)}</b></p>
         <p>${chatOk ? '<span class="ok">Receiving chat messages ✓</span>' : '<span class="warn">Not receiving chat yet. Click "Re-check chat events".</span>'}</p>`;
+      html += `<p class="muted">Last chat message received: ${k.last_event_at ? when(k.last_event_at) : "none yet"}</p>`;
+      if (k.last_rejected_at) html += `<p class="error">A message from Kick failed the security check at ${when(k.last_rejected_at)}</p>`;
       if (k.error) html += `<p class="error">${esc(k.error)}</p>`;
     }
     $("#kick-status").innerHTML = html;

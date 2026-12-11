@@ -53,6 +53,9 @@ async function handleWebhook(req: Request, env: Env, ctx: ExecutionContext): Pro
   }
   if (!ok) {
     console.error("webhook rejected: signature did not match");
+    // Record it so the dashboard can show that something arrived but failed the check.
+    const id = req.headers.get("Kick-Event-Message-Id") || crypto.randomUUID();
+    await db(env).from("kick_events").upsert({ message_id: `rejected:${id}`, event_type: "rejected" }).then(() => {}, () => {});
     return json({ error: "bad signature" }, 401);
   }
 

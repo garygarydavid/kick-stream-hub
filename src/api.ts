@@ -69,11 +69,13 @@ export async function handleApi(req: Request, env: Env, path: string): Promise<R
     const url = new URL(req.url);
 
     if (path === "/api/status" && method === "GET") {
-      const [settings, conn, count, top] = await Promise.all([
+      const [settings, conn, count, top, lastEvent, lastRejected] = await Promise.all([
         getSettings(sb),
         getConnection(sb),
         sb.from("viewers").select("*", { count: "exact", head: true }),
         sb.from("viewers").select("points").order("points", { ascending: false }).limit(1),
+        sb.from("kick_events").select("received_at").neq("event_type", "rejected").order("received_at", { ascending: false }).limit(1),
+        sb.from("kick_events").select("received_at").eq("event_type", "rejected").order("received_at", { ascending: false }).limit(1),
       ]);
       let subscriptions: unknown[] | null = null;
       let kickError: string | null = null;
@@ -95,6 +97,8 @@ export async function handleApi(req: Request, env: Env, path: string): Promise<R
           subscriptions,
           error: kickError,
           webhook_url: `${url.origin}/webhooks/kick`,
+          last_event_at: lastEvent.data?.[0]?.received_at ?? null,
+          last_rejected_at: lastRejected.data?.[0]?.received_at ?? null,
           redirect_uri: redirectUri(req),
         },
         stats: { viewers: count.count ?? 0, top_points: top.data?.[0]?.points ?? 0 },
