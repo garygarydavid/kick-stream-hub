@@ -114,6 +114,7 @@ audio.addEventListener("error", () => current && !soundLocked && finish("failed"
  */
 const widgets = {};
 let tickPending = false;
+let tickAgain = false;
 const helpers = {
   esc: (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]),
   fmt: (n) => Number(n || 0).toLocaleString("en-US"),
@@ -121,9 +122,23 @@ const helpers = {
   clock: (sec) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`,
   /** Call when one of your countdowns hits zero: the server closes it and pushes the result. */
   tick() {
-    if (tickPending) return;
+    // If a tick is already running, remember to run one more right after it (never drop a request).
+    if (tickPending) {
+      tickAgain = true;
+      return;
+    }
     tickPending = true;
-    call("/api/overlay/tick", { method: "POST" }).catch(() => {}).finally(() => setTimeout(() => (tickPending = false), 3000));
+    call("/api/overlay/tick", { method: "POST" })
+      .catch(() => {})
+      .finally(() =>
+        setTimeout(() => {
+          tickPending = false;
+          if (tickAgain) {
+            tickAgain = false;
+            helpers.tick();
+          }
+        }, 1500),
+      );
   },
 };
 function renderWidget(name, state) {

@@ -1,1 +1,25 @@
-/* polls overlay widget styles (built by its own agent) */
+/* polls overlay widget */
+.poll-card { padding: 16px 20px; }
+.poll-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+.poll-tag { font-size: 15px; font-weight: 800; letter-spacing: .12em; color: #0b0e0c; background: #53fc18; padding: 2px 10px; border-radius: 999px; }
+.poll-time { font-size: 26px; font-weight: 800; font-variant-numeric: tabular-nums; color: #fff; }
+.poll-time.poll-hurry { color: #ffc94d; }
+.poll-card h3.poll-q { color: #fff; font-size: 26px; line-height: 1.25; margin: 6px 0 12px; word-wrap: break-word; }
+.poll-opts { display: flex; flex-direction: column; gap: 8px; }
+.poll-opt { position: relative; display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 10px;
+  background: rgba(255, 255, 255, .07); overflow: hidden; font-size: 21px; font-weight: 600; transition: opacity .4s ease; }
+.poll-fill { position: absolute; left: 0; top: 0; bottom: 0; background: rgba(83, 252, 24, .28); transition: width .5s ease; }
+.poll-num, .poll-label, .poll-stat { position: relative; }
+.poll-num { flex: none; width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center;
+  background: rgba(0, 0, 0, .5); color: #53fc18; font-weight: 800; }
+.poll-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.poll-stat { flex: none; font-variant-numeric: tabular-nums; }
+.poll-stat small { color: #b5c4ba; font-size: 16px; }
+.poll-opt.lead .poll-fill { background: rgba(83, 252, 24, .45); }
+.poll-opt.win { box-shadow: inset 0 0 0 3px #53fc18; }
+.poll-opt.win .poll-fill { background: rgba(83, 252, 24, .6); }
+.poll-opt.win .poll-label::after { content: " \2714"; color: #53fc18; }
+.poll-opt.lose { opacity: .55; }
+.poll-foot { display: flex; justify-content: space-between; gap: 12px; margin-top: 12px; font-size: 19px; }
+.poll-ended .poll-foot span:first-child { color: #53fc18; font-weight: 800; font-size: 22px; }
+.poll-card.poll-still { animation: none; }

@@ -70,6 +70,19 @@ export function featureHelp(): string[] {
   return FEATURES.flatMap((f) => (f.commands ?? []).filter((c) => c.help && !c.modOnly).map((c) => c.help!));
 }
 
+/** Lets features see every message before routing (e.g. giveaway claims). */
+export async function runOnAnyMessage(env: Env, sb: SupabaseClient, settings: Settings, info: ChatInfo) {
+  await Promise.all(
+    FEATURES.filter((f) => f.onAnyMessage).map(async (f) => {
+      try {
+        await f.onAnyMessage!(makeChatCtx(env, sb, settings, f.name, info));
+      } catch (e) {
+        console.error(`[${f.name}] onAnyMessage failed:`, (e as Error).message);
+      }
+    }),
+  );
+}
+
 /** Gives the message to each feature's onChat until one uses it. */
 export async function runOnChat(env: Env, sb: SupabaseClient, settings: Settings, info: ChatInfo): Promise<string | null> {
   for (const feature of FEATURES) {

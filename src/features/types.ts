@@ -70,6 +70,11 @@ export interface Feature {
   name: string;
   commands?: CommandDef[];
   /**
+   * Called first for EVERY chat message (commands included), before any routing. Can't consume the
+   * message. Use only for cheap checks like "a drawn giveaway winner spoke, so they claimed".
+   */
+  onAnyMessage?(ctx: ChatCtx): Promise<void>;
+  /**
    * Called for every chat message that isn't a command this feature handles (commands of
    * other features included). Use for things like trivia answers or typing a number to vote.
    * Return true if you used the message (stops other features' onChat).

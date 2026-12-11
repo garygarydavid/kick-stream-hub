@@ -4,7 +4,7 @@ import { getSettings } from "./db";
 import { sendChat } from "./kick";
 import { BUILTIN_COMMANDS, cleanUsername, formatPoints, parseCommand } from "./commands";
 import { handleVoiceCommand, listVoices } from "./tts";
-import { featureHelp, findCommand, makeChatCtx, runOnChat, type ChatInfo } from "./features/core";
+import { featureHelp, findCommand, makeChatCtx, runOnAnyMessage, runOnChat, type ChatInfo } from "./features/core";
 
 export interface KickUser {
   user_id: number | null;
@@ -60,6 +60,9 @@ export async function handleChatMessage(
     content: ev.content || "",
   };
   const who = { userId, username, isBroadcaster };
+
+  // Features that need to see every message, commands included (giveaway winners claiming).
+  await runOnAnyMessage(env, sb, settings, info);
 
   const cmd = parseCommand(info.content);
   if (cmd) {

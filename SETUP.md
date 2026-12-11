@@ -101,6 +101,19 @@ From now on, every change pushed to GitHub deploys automatically.
 Viewers can type `!voices` to see the voice commands. If Fish Audio fails, the viewer gets their
 points back automatically.
 
+## 6. Stage 3: polls, predictions, giveaways and chat games
+
+1. In Supabase **SQL Editor**, run these four files one at a time (paste, Run, wait for Success):
+   `004_polls.sql`, `005_predictions.sql`, `006_giveaways.sql`, `007_games.sql`.
+2. Refresh the dashboard. You'll see new tabs (Polls, Predictions, Giveaways, Games) and a
+   **Live now** panel on Home with quick buttons for whatever is running.
+3. Nothing else to set up: the same OBS overlay link shows polls and predictions (top right),
+   giveaways (center) and games (top left).
+
+Viewer commands: `!vote 2` (or just type `2`), `!bet 1 500` / `!bet 2 all`, `!bets`, `!join`,
+`!gamble 100` / `!gamble all`, `!duel @name 100` then `!accept` / `!decline`, `!give @name 50`.
+Mods can also run `!poll Question? | Yes | No | 60s` and `!endpoll`.
+
 ## Troubleshooting
 
 - **Dashboard says "not allowed"**: `ADMIN_EMAIL` must match your Supabase login email exactly.

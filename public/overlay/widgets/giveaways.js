@@ -1,1 +1,141 @@
-// giveaways overlay widget, built by its own agent. Uses window.HubOverlay.register (see overlay.js).
+// giveaways overlay widget: entry card while open, name-spin reveal for winners, claim countdowns.
+(function () {
+  const REVEAL_MS = 3000; // how long the name "spin" lasts
+  const FRESH_MS = 12000; // winners drawn more recently than this get the spin (on first load)
+  const LINGER_MS = 20000; // hide this long after the giveaway ends
+  const revealUntil = {}; // winner id -> time (ms) the spin ends; 0 = no spin
+  const tickedFor = {}; // countdown keys we already asked the server to tick for
+  let firstRender = true;
+
+  // Only touch the DOM when something actually changed (update() runs many times a second).
+  function setText(node, text) {
+    if (node.textContent !== text) node.textContent = text;
+  }
+  function setClass(node, cls) {
+    if (node.className !== cls) node.className = cls;
+  }
+
+  function ms(iso) {
+    return iso ? new Date(iso).getTime() : 0;
+  }
+
+  function render(el, s, h) {
+    clearInterval(el._gwTimer);
+    clearTimeout(el._gwHide);
+    if (!s) {
+      el.innerHTML = "";
+      return;
+    }
+    const now = Date.now();
+    const winners = Array.isArray(s.winners) ? s.winners : [];
+
+    // Decide which winners get the reveal spin (each only once).
+    for (const w of winners) {
+      if (w.id in revealUntil) continue;
+      const fresh = now - ms(w.drawn_at) < FRESH_MS;
+      revealUntil[w.id] = !firstRender || fresh ? now + REVEAL_MS : 0;
+    }
+    firstRender = false;
+
+    const pts = Number(s.prize_points) > 0 ? `<div class="gw-points">+${h.fmt(s.prize_points)} points</div>` : "";
+    const head = `<div class="gw-prize">${h.esc(s.prize)}</div>${pts}`;
+    let body;
+
+    if (s.status === "open") {
+      const extras = [];
+      if (Number(s.entry_cost) > 0) extras.push(`${h.fmt(s.entry_cost)} points to enter`);
+      if (s.subs_only) extras.push("Subscribers only");
+      if (Number(s.num_winners) > 1) extras.push(`${s.num_winners} winners`);
+      body = `
+        <div class="gw-label">Giveaway</div>${head}
+        <div class="gw-join">Type <b>!join</b> to enter</div>
+        ${extras.length ? `<div class="gw-extras">${extras.map(h.esc).join(" &middot; ")}</div>` : ""}
+        <div class="gw-stats"><span><b class="gw-count">${h.fmt(s.entries)}</b> ${Number(s.entries) === 1 ? "entry" : "entries"}</span>
+          ${s.ends_at ? `<span class="gw-clock" data-ends="${h.esc(s.ends_at)}"></span>` : ""}</div>`;
+    } else if (!winners.length) {
+      body = `
+        <div class="gw-label">Giveaway</div>${head}
+        <div class="gw-join">Entries closed</div>
+        <div class="gw-stats"><span><b>${h.fmt(s.entries)}</b> ${Number(s.entries) === 1 ? "entry" : "entries"}</span>
+          <span>${s.status === "ended" ? "No winner" : "Drawing soon..."}</span></div>`;
+    } else {
+      body = `
+        <div class="gw-label">${winners.length > 1 ? "Winners" : "Winner"}</div>${head}
+        <div class="gw-slots">${winners
+          .map(
+            (w) => `<div class="gw-slot" data-id="${w.id}">
+              <div class="gw-name"></div><div class="gw-status"></div></div>`,
+          )
+          .join("")}</div>`;
+    }
+    el.innerHTML = `<div class="hub-card gw gw-${h.esc(s.status)}">${body}</div>`;
+
+    const pool = (Array.isArray(s.names) && s.names.length ? s.names : []).concat(winners.map((w) => w.username));
+    const slots = Array.from(el.querySelectorAll(".gw-slot")).map((node) => {
+      const w = winners.find((x) => String(x.id) === node.dataset.id);
+      return { node, w, nameEl: node.querySelector(".gw-name"), statusEl: node.querySelector(".gw-status"), lastSwap: 0 };
+    });
+    const clockEl = el.querySelector(".gw-clock");
+
+    function update() {
+      const t = Date.now();
+      if (clockEl) {
+        const left = h.secondsLeft(clockEl.dataset.ends);
+        setText(clockEl, left > 0 ? `Closes in ${h.clock(left)}` : "Closing...");
+        const key = `close-${s.id}`;
+        if (left <= 0 && !tickedFor[key]) {
+          tickedFor[key] = true;
+          h.tick();
+        }
+      }
+      for (const slot of slots) {
+        const w = slot.w;
+        const until = revealUntil[w.id] || 0;
+        if (t < until) {
+          // Spin: swap names fast at first, slowing down towards the end.
+          const progress = 1 - (until - t) / REVEAL_MS;
+          if (t - slot.lastSwap > 50 + 350 * progress * progress) {
+            slot.lastSwap = t;
+            const others = pool.length > 1 ? pool.filter((n) => n !== slot.nameEl.textContent) : pool;
+            slot.nameEl.textContent = others[Math.floor(Math.random() * others.length)] || w.username;
+          }
+          setClass(slot.node, "gw-slot spinning");
+          setText(slot.statusEl, "");
+          continue;
+        }
+        setText(slot.nameEl, w.username);
+        setClass(slot.node, `gw-slot ${w.status}${until && t - until < 1500 ? " landed" : ""}`);
+        if (w.status === "pending") {
+          const left = h.secondsLeft(w.claim_ends_at);
+          setText(slot.statusEl, left > 0 ? `Type in chat to claim! ${h.clock(left)}` : "Time's up...");
+          const key = `claim-${w.id}`;
+          if (left <= 0 && !tickedFor[key]) {
+            tickedFor[key] = true;
+            h.tick();
+          }
+        } else if (w.status === "claimed") {
+          setText(slot.statusEl, "Claimed! GG");
+        } else if (w.status === "won") {
+          setText(slot.statusEl, "Winner! GG");
+        } else if (w.status === "no_show") {
+          setText(slot.statusEl, "Didn't claim in time");
+        }
+      }
+    }
+    update();
+    el._gwTimer = setInterval(update, 80);
+
+    // Hide by ourselves once a finished giveaway has been shown long enough.
+    if (s.status === "ended") {
+      const spinLeft = Math.max(0, ...winners.map((w) => (revealUntil[w.id] || 0) - Date.now()));
+      const wait = Math.max(ms(s.ended_at) + LINGER_MS - Date.now(), spinLeft + 6000);
+      el._gwHide = setTimeout(() => {
+        clearInterval(el._gwTimer);
+        el.classList.remove("visible");
+        el.innerHTML = "";
+      }, wait);
+    }
+  }
+
+  window.HubOverlay.register("giveaways", { zone: "center", render });
+})();

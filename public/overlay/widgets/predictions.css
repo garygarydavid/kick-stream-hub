@@ -1,1 +1,24 @@
-/* predictions overlay widget styles (built by its own agent) */
+/* Predictions overlay widget */
+.widget-predictions .pred-label { font-size: 15px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: #b5c4ba; margin-bottom: 2px; }
+.widget-predictions h3 { font-size: 26px; line-height: 1.2; word-wrap: break-word; }
+.widget-predictions .pred-rows { display: flex; flex-direction: column; gap: 10px; }
+.widget-predictions .pred-row { transition: opacity .3s ease; }
+.widget-predictions .pred-row.lose { opacity: .4; }
+.widget-predictions .pred-row.win .pred-title { color: var(--c); }
+.widget-predictions .pred-row.win .pred-num { box-shadow: 0 0 0 3px #fff; }
+.widget-predictions .pred-line { display: flex; align-items: center; gap: 10px; font-size: 21px; font-weight: 700; }
+.widget-predictions .pred-num { flex: none; width: 30px; height: 30px; border-radius: 8px; background: var(--c); color: #0b0e0c;
+  display: grid; place-items: center; font-weight: 900; font-size: 18px; }
+.widget-predictions .pred-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.widget-predictions .pred-pct { flex: none; font-weight: 800; }
+.widget-predictions .pred-bar { height: 8px; margin: 5px 0 3px 40px; background: rgba(255,255,255,.1); border-radius: 4px; overflow: hidden; }
+.widget-predictions .pred-bar i { display: block; height: 100%; background: var(--c); border-radius: 4px; transition: width .5s ease; }
+.widget-predictions .pred-meta { margin-left: 40px; font-size: 15px; color: #b5c4ba; }
+.widget-predictions .pred-foot { margin-top: 12px; font-size: 18px; color: #e8f0ea; }
+.widget-predictions .pred-clock { font-weight: 800; color: #53fc18; font-variant-numeric: tabular-nums; }
+.widget-predictions .pred-locked { font-weight: 800; color: #ffc94d; }
+.widget-predictions .pred-result { margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,.15); font-size: 17px; }
+.widget-predictions .pred-winner { font-size: 26px; font-weight: 900; color: #53fc18; }
+.widget-predictions .pred-top { list-style: none; margin: 8px 0 0; padding: 0; font-size: 19px; }
+.widget-predictions .pred-top li { display: flex; justify-content: space-between; padding: 2px 0; }
+.widget-predictions .pred-top b { color: #53fc18; }

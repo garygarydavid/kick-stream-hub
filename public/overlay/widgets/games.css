@@ -1,1 +1,25 @@
-/* games overlay widget styles (built by its own agent) */
+/* games overlay widget */
+.widget-games { display: none; }
+.widget-games.visible { display: flex; flex-direction: column; gap: 14px; }
+.games-card h3 { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; letter-spacing: .04em; }
+.games-prize { font-size: 20px; color: #ffd34d; font-weight: 800; white-space: nowrap; }
+.games-prompt { font-size: 28px; font-weight: 700; line-height: 1.3; word-wrap: break-word; }
+.games-prompt.games-word { font-size: 40px; letter-spacing: .12em; text-align: center; padding: 6px 0; font-family: "Consolas", "Courier New", monospace; }
+.games-hint { margin-top: 6px; font-size: 18px; }
+.games-timer { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
+.games-bar { flex: 1; height: 10px; border-radius: 999px; background: rgba(255,255,255,.15); overflow: hidden; }
+.games-bar i { display: block; height: 100%; background: #53fc18; transition: width .25s linear; }
+.games-clock { font-size: 26px; min-width: 64px; text-align: right; font-variant-numeric: tabular-nums; }
+.games-clock.games-hurry { color: #ff5a5a; }
+.games-winner { font-size: 36px; font-weight: 800; color: #fff; word-wrap: break-word; }
+.games-answer { color: #ffd34d; }
+.games-win { border-color: #ffd34d; }
+.games-timeout { border-color: #8a998f; }
+.games-event { padding: 14px 20px; }
+.games-event h3 { font-size: 22px; margin-bottom: 4px; }
+.games-event-line { font-size: 22px; }
+.games-event-amount { font-size: 28px; font-weight: 800; color: #ffd34d; }
+.games-bigwin { border-color: #ffd34d; }
+.games-bigwin h3 { color: #ffd34d; }
+.games-duel { border-color: #ff8a3d; }
+.games-duel h3 { color: #ff8a3d; }
