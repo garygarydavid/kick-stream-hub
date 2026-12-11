@@ -103,6 +103,58 @@ async function tryNext() {
 audio.addEventListener("ended", () => finish("done"));
 audio.addEventListener("error", () => current && !soundLocked && finish("failed", "audio could not play"));
 
+// ---------- Stage 3 widgets ----------
+/**
+ * window.HubOverlay.register(name, { zone, render(el, state, helpers) })
+ *  - name: same as the feature's name on the server ("polls", ...)
+ *  - zone: "left" | "right" | "center"
+ *  - render: draw `state` into `el` (state is null when there is nothing to show; the core hides el).
+ *    Called on load and every time the server pushes a new state. Keep your own timers in el.dataset or closures.
+ *  helpers: { esc, fmt, secondsLeft(iso), clock(sec), tick() }
+ */
+const widgets = {};
+let tickPending = false;
+const helpers = {
+  esc: (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]),
+  fmt: (n) => Number(n || 0).toLocaleString("en-US"),
+  secondsLeft: (iso) => Math.max(0, Math.round((new Date(iso).getTime() - Date.now()) / 1000)),
+  clock: (sec) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`,
+  /** Call when one of your countdowns hits zero: the server closes it and pushes the result. */
+  tick() {
+    if (tickPending) return;
+    tickPending = true;
+    call("/api/overlay/tick", { method: "POST" }).catch(() => {}).finally(() => setTimeout(() => (tickPending = false), 3000));
+  },
+};
+function renderWidget(name, state) {
+  const w = widgets[name];
+  if (!w) return;
+  try {
+    w.render(w.el, state ?? null, helpers);
+    w.el.classList.toggle("visible", state !== null && state !== undefined);
+  } catch (e) {
+    console.error(`widget ${name} failed`, e);
+  }
+}
+async function loadWidgetStates() {
+  try {
+    const r = await call("/api/overlay/state");
+    for (const [name, state] of Object.entries(r.features || {})) renderWidget(name, state);
+  } catch (e) {
+    console.error(e);
+  }
+}
+window.HubOverlay = {
+  register(name, def) {
+    const el = document.createElement("div");
+    el.className = `widget widget-${name}`;
+    el.id = `w-${name}`;
+    (document.getElementById(`zone-${def.zone || "right"}`) || document.body).appendChild(el);
+    widgets[name] = { ...def, el };
+  },
+  start: () => start().catch((e) => status(String(e.message || e))),
+};
+
 async function start() {
   if (!KEY) return status("Missing key in overlay link.");
   const cfg = await call("/api/overlay/config");
@@ -122,6 +174,7 @@ async function start() {
         setTimeout(tryNext, 600);
       }
     })
+    .on("broadcast", { event: "feature" }, ({ payload }) => renderWidget(payload.name, payload.state))
     .on("broadcast", { event: "settings" }, ({ payload }) => {
       if (payload.reload) return location.reload();
       if (typeof payload.volume === "number") {
@@ -131,8 +184,8 @@ async function start() {
     })
     .subscribe((s) => status(s === "SUBSCRIBED" || s === "JOINED" ? "" : ""));
   tryNext();
-  // Backup check in case a live update is missed.
+  loadWidgetStates();
+  // Backup checks in case a live update is missed.
   setInterval(tryNext, 15000);
+  setInterval(loadWidgetStates, 20000);
 }
-
-start().catch((e) => status(String(e.message || e)));

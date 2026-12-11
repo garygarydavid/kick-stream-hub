@@ -3,6 +3,7 @@ import type { Env } from "./env";
 import { db, getSettings } from "./db";
 import { BUILTIN_COMMANDS } from "./commands";
 import { cleanTtsText, notifyOverlay } from "./tts";
+import { allOverlayStates, featureCommandNames, handleFeatureApi, runTicks } from "./features/core";
 import { HttpError, json } from "./http";
 import {
   authorizeUrl,
@@ -88,7 +89,9 @@ function cleanVoice(body: any, partial: boolean): Record<string, unknown> {
   if (!partial || "command" in body) {
     const command = String(body.command || "").trim().replace(/^!/, "").toLowerCase();
     if (!/^[a-z0-9_]{1,25}$/.test(command)) throw new HttpError(400, "Command can only use letters, numbers and _ (no spaces)");
-    if (BUILTIN_COMMANDS.includes(command)) throw new HttpError(400, `!${command} is already a built-in command`);
+    if (BUILTIN_COMMANDS.includes(command) || featureCommandNames().includes(command)) {
+      throw new HttpError(400, `!${command} is already used by another command`);
+    }
     out.command = command;
   }
   if (!partial || "fish_voice_id" in body) {
@@ -225,6 +228,34 @@ export async function handleApi(req: Request, env: Env, path: string): Promise<R
         .limit(50);
       if (error) throw new HttpError(400, error.message);
       return json({ entries: data });
+    }
+
+    // ---------- Stage 3 features ----------
+    if (path.startsWith("/api/f/")) {
+      return await handleFeatureApi(req, env, sb, await getSettings(sb), path);
+    }
+
+    /** Everything happening right now, for the dashboard home. */
+    if (path === "/api/live" && method === "GET") {
+      const settings = await getSettings(sb);
+      const [features, queue] = await Promise.all([
+        allOverlayStates(env, sb, settings),
+        sb.from("tts_requests").select("id, username, voice_name, text, status").in("status", ["queued", "playing"]).order("id"),
+      ]);
+      return json({
+        features,
+        tts: {
+          enabled: settings.tts_enabled,
+          paused: settings.tts_paused,
+          playing: (queue.data ?? []).find((q) => q.status === "playing") ?? null,
+          waiting: (queue.data ?? []).filter((q) => q.status === "queued").length,
+        },
+      });
+    }
+
+    if (path === "/api/tick" && method === "POST") {
+      await runTicks(env, sb, await getSettings(sb));
+      return json({ ok: true });
     }
 
     // ---------- TTS ----------

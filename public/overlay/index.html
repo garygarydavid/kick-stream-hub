@@ -4,10 +4,18 @@
   <meta charset="utf-8" />
   <title>Stream Hub Overlay</title>
   <link rel="stylesheet" href="/overlay/overlay.css" />
+  <link rel="stylesheet" href="/overlay/widgets/polls.css" />
+  <link rel="stylesheet" href="/overlay/widgets/predictions.css" />
+  <link rel="stylesheet" href="/overlay/widgets/giveaways.css" />
+  <link rel="stylesheet" href="/overlay/widgets/games.css" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 </head>
 <body>
   <!-- Add this page to OBS as a Browser Source (1920x1080). Background stays transparent. -->
+  <!-- Stage 3 widgets render into these zones (see HubOverlay.register in overlay.js). -->
+  <div id="zone-left" class="zone zone-left"></div>
+  <div id="zone-right" class="zone zone-right"></div>
+  <div id="zone-center" class="zone zone-center"></div>
   <div id="tts" class="tts">
     <div class="tts-head"><span id="tts-user"></span><span id="tts-voice" class="voice"></span></div>
     <div id="tts-text" class="tts-text"></div>
@@ -16,5 +24,10 @@
   <div id="unlock" class="unlock">Click anywhere to turn on TTS sound<br /><small>(only needed in a normal browser, not in OBS)</small></div>
   <audio id="audio" preload="auto"></audio>
   <script src="/overlay/overlay.js"></script>
+  <script src="/overlay/widgets/polls.js"></script>
+  <script src="/overlay/widgets/predictions.js"></script>
+  <script src="/overlay/widgets/giveaways.js"></script>
+  <script src="/overlay/widgets/games.js"></script>
+  <script>HubOverlay.start();</script>
 </body>
 </html>

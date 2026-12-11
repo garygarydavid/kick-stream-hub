@@ -37,6 +37,11 @@
     </header>
 
     <section id="tab-home" class="tabpanel">
+      <h2 class="section-title">Live now</h2>
+      <div id="live-grid" class="grid live-grid">
+        <div id="live-tts" class="card live-card"></div>
+      </div>
+      <h2 class="section-title">Setup</h2>
       <div class="grid">
         <div class="card">
           <h2>Kick connection</h2>
@@ -177,5 +182,10 @@
   </div>
 
   <script src="/dashboard/app.js"></script>
+  <!-- Stage 3 features: each adds its own tab and Live card -->
+  <script src="/dashboard/features/polls.js"></script>
+  <script src="/dashboard/features/predictions.js"></script>
+  <script src="/dashboard/features/giveaways.js"></script>
+  <script src="/dashboard/features/games.js"></script>
 </body>
 </html>

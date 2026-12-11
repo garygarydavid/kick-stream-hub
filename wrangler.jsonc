@@ -13,7 +13,7 @@
     "binding": "ASSETS",
     "run_worker_first": ["/api/*", "/webhooks/*", "/auth/*", "/config.js"]
   },
-  // Every 15 minutes: keep the Kick login fresh and re-subscribe to chat if Kick dropped it.
-  "triggers": { "crons": ["*/15 * * * *"] },
+  // Every minute: feature timers. Every 15 minutes: keep the Kick login fresh and re-check chat events.
+  "triggers": { "crons": ["* * * * *"] },
   "observability": { "enabled": true }
 }

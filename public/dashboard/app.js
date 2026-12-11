@@ -43,7 +43,7 @@ function showLogin() {
 function showApp() {
   $("#login").classList.add("hidden");
   $("#app").classList.remove("hidden");
-  loadHome();
+  showTab(currentTab);
 }
 
 $("#login-form").addEventListener("submit", async (e) => {
@@ -67,25 +67,131 @@ $("#logout").addEventListener("click", async () => {
 sb.auth.onAuthStateChange((_evt, s) => (session = s));
 
 // ---------- tabs ----------
-document.querySelectorAll(".tab").forEach((btn) =>
-  btn.addEventListener("click", () => {
-    document.querySelectorAll(".tab").forEach((b) => b.classList.toggle("active", b === btn));
-    document.querySelectorAll(".tabpanel").forEach((p) => p.classList.add("hidden"));
-    $(`#tab-${btn.dataset.tab}`).classList.remove("hidden");
-    if (btn.dataset.tab === "home") loadHome();
-    if (btn.dataset.tab === "viewers") loadViewers();
-    if (btn.dataset.tab === "settings") loadSettings();
-    clearInterval(ttsTimer);
-    if (btn.dataset.tab === "tts") {
-      loadTts(true);
-      ttsTimer = setInterval(() => loadTts(false), 5000);
-    }
-  }),
-);
+// Core tabs are in index.html. Stage 3 features add theirs with Hub.registerTab (see features/*.js).
+const featureTabs = {};
+let currentTab = "home";
 let ttsTimer;
+let liveTimer;
+
+function showTab(id) {
+  const prev = featureTabs[currentTab];
+  if (prev && prev.hide) try { prev.hide(); } catch (e) { console.error(e); }
+  currentTab = id;
+  document.querySelectorAll(".tab").forEach((b) => b.classList.toggle("active", b.dataset.tab === id));
+  document.querySelectorAll(".tabpanel").forEach((p) => p.classList.add("hidden"));
+  $(`#tab-${id}`).classList.remove("hidden");
+  clearInterval(ttsTimer);
+  clearInterval(liveTimer);
+  if (id === "home") {
+    loadHome();
+    liveTimer = setInterval(loadLive, 4000);
+  }
+  if (id === "viewers") loadViewers();
+  if (id === "settings") loadSettings();
+  if (id === "tts") {
+    loadTts(true);
+    ttsTimer = setInterval(() => loadTts(false), 5000);
+  }
+  const def = featureTabs[id];
+  if (def && def.show) try { def.show(); } catch (e) { console.error(e); toast(e.message, true); }
+}
+
+$("nav").addEventListener("click", (e) => {
+  const btn = e.target.closest(".tab");
+  if (btn) showTab(btn.dataset.tab);
+});
+
+/**
+ * Lets a feature script add a dashboard tab.
+ * def = { id, title, init(section), show(), hide(), live(cardEl, state) }
+ *  - init: build your tab's HTML inside `section` (called once)
+ *  - show/hide: start/stop your refresh timers
+ *  - live: optional. Render a small card on the Home "Live now" panel from /api/live state
+ *          (state = what your feature's overlayState() returns, null when nothing is happening).
+ */
+function registerTab(def) {
+  featureTabs[def.id] = def;
+  const btn = document.createElement("button");
+  btn.className = "tab";
+  btn.dataset.tab = def.id;
+  btn.textContent = def.title;
+  $("nav").insertBefore(btn, $('nav .tab[data-tab="settings"]'));
+  const section = document.createElement("section");
+  section.id = `tab-${def.id}`;
+  section.className = "tabpanel hidden";
+  $("#app").insertBefore(section, $("#tab-settings"));
+  if (def.live) {
+    const card = document.createElement("div");
+    card.className = "card live-card hidden";
+    card.id = `live-${def.id}`;
+    $("#live-grid").appendChild(card);
+  }
+  try { def.init && def.init(section); } catch (e) { console.error(e); }
+}
+
+/** Shared helpers for feature scripts. */
+window.Hub = {
+  api, toast, esc, fmt, when, registerTab,
+  showTab,
+  /** Ask the server to close anything whose timer ran out (polls, predictions...). */
+  tick: () => api("/api/tick", { method: "POST" }).catch(() => {}),
+  /** Seconds left until an ISO time (never negative). */
+  secondsLeft: (iso) => Math.max(0, Math.round((new Date(iso).getTime() - Date.now()) / 1000)),
+  /** "1:05" style countdown text. */
+  clock: (sec) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`,
+  /** Read every named field of a form into an object (checkboxes become true/false). */
+  readForm: (form) => readForm(form),
+  fillForm: (form, data) => fillForm(form, data),
+};
+
+// ---------- live now (home) ----------
+async function loadLive() {
+  if (currentTab !== "home" || !session) return;
+  try {
+    const live = await api("/api/live");
+    const t = live.tts;
+    $("#live-tts").innerHTML = `
+      <h2>TTS</h2>
+      <p>${!t.enabled ? '<span class="warn">TTS commands are off.</span>' : t.paused ? '<span class="warn">Paused</span>' : '<span class="ok">On</span>'}
+        · ${t.waiting} waiting</p>
+      <p>${t.playing ? `Playing: <b>${esc(t.playing.username)}</b> (${esc(t.playing.voice_name)}): ${esc(t.playing.text)}` : '<span class="muted">Nothing playing</span>'}</p>
+      <div class="row">
+        <button class="small" data-live="pause">${t.paused ? "Resume" : "Pause"}</button>
+        <button class="small ghost" data-live="skip" ${t.playing ? "" : "disabled"}>Skip</button>
+        <button class="small ghost" data-live="tts-tab">Open TTS</button>
+      </div>`;
+    $("#live-tts").dataset.paused = t.paused ? "1" : "";
+    for (const [id, def] of Object.entries(featureTabs)) {
+      if (!def.live) continue;
+      const card = $(`#live-${id}`);
+      const state = live.features ? live.features[id] : null;
+      try {
+        def.live(card, state ?? null);
+        card.classList.toggle("hidden", !card.innerHTML.trim());
+      } catch (e) {
+        console.error(e);
+      }
+    }
+  } catch (e) {
+    console.error(e);
+  }
+}
+$("#live-tts").addEventListener("click", async (e) => {
+  const what = e.target.dataset.live;
+  if (!what) return;
+  try {
+    if (what === "pause") await api("/api/settings", { method: "PUT", body: JSON.stringify({ tts_paused: !$("#live-tts").dataset.paused }) });
+    if (what === "skip") await api("/api/tts/skip", { method: "POST", body: "{}" });
+    if (what === "tts-tab") return showTab("tts");
+    loadLive();
+  } catch (err) {
+    toast(err.message, true);
+  }
+});
 
 // ---------- home ----------
 async function loadHome() {
+  loadLive();
   try {
     const s = await api("/api/status");
     const k = s.kick;

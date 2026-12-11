@@ -14,3 +14,17 @@ html, body { margin: 0; background: transparent; overflow: hidden; width: 100vw;
 .unlock { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; flex-direction: column; text-align: center;
   background: rgba(0,0,0,.75); color: #53fc18; font-size: 34px; font-weight: 800; cursor: pointer; }
 .unlock small { color: #ccc; font-size: 18px; font-weight: 500; margin-top: 8px; }
+
+/* Stage 3 widget zones. Widgets stack inside a zone. */
+.zone { position: absolute; display: flex; flex-direction: column; gap: 16px; }
+.zone-left { top: 40px; left: 40px; width: 520px; }
+.zone-right { top: 40px; right: 40px; width: 520px; align-items: stretch; }
+.zone-center { top: 140px; left: 50%; transform: translateX(-50%); width: 820px; align-items: center; }
+.widget { display: none; }
+.widget.visible { display: block; }
+/* Shared card look widgets can use: <div class="hub-card"> */
+.hub-card { background: rgba(11, 14, 12, 0.9); color: #fff; border: 3px solid #53fc18; border-radius: 18px;
+  padding: 18px 22px; box-shadow: 0 10px 40px rgba(0,0,0,.5); animation: hub-in .35s ease; }
+.hub-card h3 { margin: 0 0 10px; font-size: 26px; font-weight: 800; color: #53fc18; }
+.hub-muted { color: #b5c4ba; }
+@keyframes hub-in { from { opacity: 0; transform: translateY(-16px); } to { opacity: 1; transform: none; } }

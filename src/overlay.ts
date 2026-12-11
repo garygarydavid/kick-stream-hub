@@ -3,6 +3,7 @@ import { db, getSettings } from "./db";
 import { json } from "./http";
 import { getConnection, sendChat } from "./kick";
 import { claimNext, fishSpeak, type TtsRequest } from "./tts";
+import { allOverlayStates, runTicks } from "./features/core";
 
 /** Routes used by the OBS overlay. They are protected by the secret key in the overlay link. */
 export async function handleOverlay(req: Request, env: Env, path: string): Promise<Response> {
@@ -20,6 +21,17 @@ export async function handleOverlay(req: Request, env: Env, path: string): Promi
       volume: settings.tts_volume,
       paused: settings.tts_paused,
     });
+  }
+
+  /** Current state of every stage 3 widget (polls, predictions...). */
+  if (path === "/api/overlay/state") {
+    return json({ features: await allOverlayStates(env, sb, settings) });
+  }
+
+  /** The overlay calls this when a countdown reaches zero, so results show right away. */
+  if (path === "/api/overlay/tick" && req.method === "POST") {
+    await runTicks(env, sb, settings);
+    return json({ ok: true });
   }
 
   if (path === "/api/overlay/next" && req.method === "POST") {

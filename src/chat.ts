@@ -4,11 +4,13 @@ import { getSettings } from "./db";
 import { sendChat } from "./kick";
 import { BUILTIN_COMMANDS, cleanUsername, formatPoints, parseCommand } from "./commands";
 import { handleVoiceCommand, listVoices } from "./tts";
+import { featureHelp, findCommand, makeChatCtx, runOnChat, type ChatInfo } from "./features/core";
 
 export interface KickUser {
   user_id: number | null;
   username: string | null;
   is_anonymous?: boolean;
+  identity?: { badges?: { type?: string; text?: string }[] } | null;
 }
 
 export interface ChatMessageEvent {
@@ -43,34 +45,65 @@ export async function handleChatMessage(
   if (error) throw new Error(`handle_chat_message: ${error.message}`);
   if (data?.duplicate) return "duplicate";
 
-  const cmd = parseCommand(ev.content || "");
-  if (!cmd) return data?.awarded ? "awarded" : "no award";
-
   const settings = await getSettings(sb);
-  if (!settings.bot_enabled) return "bot disabled";
+  if (!settings.bot_enabled) return data?.awarded ? "awarded (bot disabled)" : "bot disabled";
   if (settings.ignored_usernames.includes(username.toLowerCase())) return "ignored user";
 
+  const badges = (ev.sender?.identity?.badges ?? []).map((b) => String(b.type || "").toLowerCase());
+  const info: ChatInfo = {
+    userId,
+    username,
+    isBroadcaster,
+    isMod: isBroadcaster || badges.includes("moderator") || badges.includes("broadcaster"),
+    isSubscriber: badges.includes("subscriber") || badges.includes("founder") || badges.includes("og"),
+    messageId: ev.message_id,
+    content: ev.content || "",
+  };
   const who = { userId, username, isBroadcaster };
 
-  // Voice commands like "!gary hello chat". These have their own TTS cooldown.
-  if (!BUILTIN_COMMANDS.includes(cmd.name)) {
+  const cmd = parseCommand(info.content);
+  if (cmd) {
+    // 1. Built-in commands (!points, !top, !voices, !commands)
+    if (BUILTIN_COMMANDS.includes(cmd.name)) {
+      const reply = await runCommand(sb, cmd.name, cmd.args, who, settings.tts_cost);
+      if (!reply) return `unknown command !${cmd.name}`;
+      if (!(await cooldownOk(sb, info))) return "command cooldown";
+      await sendChat(sb, env, reply, ev.message_id);
+      return `command !${cmd.name}`;
+    }
+
+    // 2. Stage 3 feature commands (!vote, !bet, !join, games...)
+    const found = findCommand(cmd.name);
+    if (found) {
+      const { feature, command } = found;
+      if (command.modOnly && !info.isMod) return `!${cmd.name} is mod-only`;
+      if (command.cooldown && !(await cooldownOk(sb, info))) return "command cooldown";
+      const ctx = makeChatCtx(env, sb, settings, feature.name, info);
+      const reply = await command.run(ctx, cmd.args, cmd.rest);
+      if (reply) await ctx.reply(reply);
+      return `${feature.name} !${cmd.name}`;
+    }
+
+    // 3. TTS voice commands like "!gary hello chat" (they have their own TTS cooldown)
     const { data: voice } = await sb.from("tts_voices").select("*").eq("command", cmd.name).eq("enabled", true).maybeSingle();
-    if (!voice) return `unknown command !${cmd.name}`;
-    const ttsReply = await handleVoiceCommand(env, sb, settings, voice, cmd.rest, who);
-    if (ttsReply) await sendChat(sb, env, ttsReply, ev.message_id);
-    return `tts !${cmd.name}`;
+    if (voice) {
+      const ttsReply = await handleVoiceCommand(env, sb, settings, voice, cmd.rest, who);
+      if (ttsReply) await sendChat(sb, env, ttsReply, ev.message_id);
+      return `tts !${cmd.name}`;
+    }
   }
 
-  const reply = await runCommand(sb, cmd.name, cmd.args, who, settings.tts_cost);
-  if (!reply) return `unknown command !${cmd.name}`;
+  // 4. Everything else: let features look at it (trivia answers, typing a number to vote...)
+  const usedBy = await runOnChat(env, sb, settings, info);
+  if (usedBy) return `used by ${usedBy}`;
+  return cmd ? `unknown command !${cmd.name}` : data?.awarded ? "awarded" : "no award";
+}
 
-  // The broadcaster is never rate limited.
-  if (!isBroadcaster) {
-    const { data: allowed } = await sb.rpc("try_use_command", { p_user_id: userId, p_username: username });
-    if (!allowed) return "command cooldown";
-  }
-  await sendChat(sb, env, reply, ev.message_id);
-  return `command !${cmd.name}`;
+/** Shared per-viewer cooldown for info commands. The broadcaster is never limited. */
+async function cooldownOk(sb: SupabaseClient, info: ChatInfo): Promise<boolean> {
+  if (info.isBroadcaster) return true;
+  const { data } = await sb.rpc("try_use_command", { p_user_id: info.userId, p_username: info.username });
+  return Boolean(data);
 }
 
 async function runCommand(
@@ -117,7 +150,9 @@ async function runCommand(
     case "commands": {
       const voices = await listVoices(sb);
       const tts = voices.length ? ` | TTS: ${voices.map((v) => `!${v.command}`).join(" ")} <message>` : "";
-      return `Commands: !points, !points @name, !top, !voices${tts}`;
+      const extra = featureHelp();
+      const games = extra.length ? ` | ${extra.join(", ")}` : "";
+      return `Commands: !points, !points @name, !top, !voices${tts}${games}`.slice(0, 480);
     }
     default:
       return null;

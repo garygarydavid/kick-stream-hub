@@ -50,3 +50,6 @@ td.msg { max-width: 420px; word-break: break-word; }
 .pill.failed { background: var(--danger); color: #fff; }
 td input.inline { width: 90px; margin: 0; padding: .3rem .4rem; }
 @media (max-width: 700px) { header nav { flex-wrap: wrap; } table { font-size: .85rem; } th, td { padding: .35rem; } }
+.section-title { margin: 0 0 .75rem; font-size: .9rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+.live-grid { margin-bottom: 1.5rem; }
+.live-card h2 { color: var(--accent); }

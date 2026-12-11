@@ -1,5 +1,6 @@
 import type { Env } from "./env";
-import { db } from "./db";
+import { db, getSettings } from "./db";
+import { runTicks } from "./features/core";
 import { json } from "./http";
 import { handleApi, redirectUri } from "./api";
 import { handleOverlay } from "./overlay";
@@ -34,8 +35,16 @@ export default {
     return env.ASSETS.fetch(req);
   },
 
-  async scheduled(_event: ScheduledController, env: Env, _ctx: ExecutionContext) {
+  async scheduled(event: ScheduledController, env: Env, _ctx: ExecutionContext) {
     const sb = db(env);
+    // Every minute: let polls/predictions/giveaways/games close anything whose timer ran out.
+    try {
+      await runTicks(env, sb, await getSettings(sb));
+    } catch (e) {
+      console.error("feature ticks failed:", (e as Error).message);
+    }
+    // The rest only every 15 minutes.
+    if (new Date(event.scheduledTime).getUTCMinutes() % 15 !== 0) return;
     // Clean up old duplicate-check rows and stale login attempts.
     await sb.from("kick_events").delete().lt("received_at", new Date(Date.now() - 3 * 86400_000).toISOString());
     await sb.from("tts_requests").delete().lt("created_at", new Date(Date.now() - 30 * 86400_000).toISOString());
