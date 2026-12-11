@@ -49,6 +49,17 @@ export async function handleOverlay(req: Request, env: Env, path: string): Promi
     }
   }
 
+  // The browser blocked sound (no click yet). Put the message back in line, no refund needed.
+  if (path === "/api/overlay/requeue" && req.method === "POST") {
+    const body: any = await req.json().catch(() => ({}));
+    await sb
+      .from("tts_requests")
+      .update({ status: "queued", started_at: null })
+      .eq("id", Number(body.id))
+      .eq("status", "playing");
+    return json({ ok: true });
+  }
+
   if (path === "/api/overlay/done" && req.method === "POST") {
     const body: any = await req.json().catch(() => ({}));
     const id = Number(body.id);

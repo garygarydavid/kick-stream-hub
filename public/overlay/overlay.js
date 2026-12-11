@@ -6,6 +6,23 @@ let current = null;
 let busy = false;
 let volume = 0.8;
 let safety = null;
+// Regular browsers block sound until you click the page once. OBS doesn't.
+let soundLocked = false;
+
+function showUnlock() {
+  soundLocked = true;
+  $("unlock").style.display = "flex";
+}
+$("unlock").addEventListener("click", () => {
+  soundLocked = false;
+  $("unlock").style.display = "none";
+  // Play a silent moment so the browser remembers sound is allowed.
+  audio.src = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";
+  audio.play().catch(() => {}).finally(() => {
+    audio.removeAttribute("src");
+    setTimeout(tryNext, 300);
+  });
+});
 
 function status(msg) {
   $("status").textContent = msg;
@@ -48,7 +65,7 @@ async function finish(status, error) {
 }
 
 async function tryNext() {
-  if (busy) return;
+  if (busy || soundLocked) return;
   busy = true;
   try {
     const r = await call("/api/overlay/next", { method: "POST" });
@@ -65,13 +82,26 @@ async function tryNext() {
     safety = setTimeout(() => finish("done"), 120000);
     await audio.play();
   } catch (e) {
+    if (e && e.name === "NotAllowedError" && current) {
+      // Sound blocked by the browser: hand the message back and ask for a click.
+      const item = current;
+      clearTimeout(safety);
+      current = null;
+      audio.pause();
+      audio.removeAttribute("src");
+      hide();
+      await call("/api/overlay/requeue", { method: "POST", body: JSON.stringify({ id: item.id }) }).catch(() => {});
+      busy = false;
+      showUnlock();
+      return;
+    }
     if (current) finish("failed", String(e && e.message ? e.message : e));
     else busy = false;
   }
 }
 
 audio.addEventListener("ended", () => finish("done"));
-audio.addEventListener("error", () => current && finish("failed", "audio could not play"));
+audio.addEventListener("error", () => current && !soundLocked && finish("failed", "audio could not play"));
 
 async function start() {
   if (!KEY) return status("Missing key in overlay link.");
