@@ -1,0 +1,103 @@
+import type { Env } from "./env";
+import { db } from "./db";
+import { json } from "./http";
+import { handleApi, redirectUri } from "./api";
+import { handleChatMessage, type ChatMessageEvent } from "./chat";
+import { ensureSubscriptions, exchangeCode, getAccessToken, getConnection, getMe, saveTokens, verifyKickWebhook } from "./kick";
+
+export default {
+  async fetch(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+    const url = new URL(req.url);
+    const path = url.pathname.replace(/\/+$/, "") || "/";
+
+    if (path === "/config.js") {
+      // Public values the dashboard needs to log in. The secret key is never sent.
+      const cfg = { supabaseUrl: env.SUPABASE_URL, supabaseKey: env.SUPABASE_PUBLISHABLE_KEY };
+      return new Response(`window.HUB_CONFIG = ${JSON.stringify(cfg)};`, {
+        headers: { "Content-Type": "application/javascript", "Cache-Control": "no-store" },
+      });
+    }
+
+    if (path === "/webhooks/kick" && req.method === "POST") return handleWebhook(req, env, ctx);
+    if (path === "/auth/kick/callback") return handleKickCallback(req, env);
+    if (path.startsWith("/api/")) return handleApi(req, env, path);
+
+    return env.ASSETS.fetch(req);
+  },
+
+  async scheduled(_event: ScheduledController, env: Env, _ctx: ExecutionContext) {
+    const sb = db(env);
+    // Clean up old duplicate-check rows and stale login attempts.
+    await sb.from("kick_events").delete().lt("received_at", new Date(Date.now() - 3 * 86400_000).toISOString());
+    await sb.from("oauth_states").delete().lt("created_at", new Date(Date.now() - 3600_000).toISOString());
+    // Keep the Kick token fresh and make sure chat events are still subscribed.
+    try {
+      const token = await getAccessToken(sb, env);
+      if (token) await ensureSubscriptions(token);
+    } catch (e) {
+      console.error("scheduled Kick check failed:", (e as Error).message);
+    }
+  },
+} satisfies ExportedHandler<Env>;
+
+async function handleWebhook(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+  const raw = await req.text();
+  let ok = false;
+  try {
+    ok = await verifyKickWebhook(req, raw);
+  } catch (e) {
+    console.error("signature check error:", (e as Error).message);
+    return json({ error: "could not verify" }, 500); // Kick will retry
+  }
+  if (!ok) return json({ error: "bad signature" }, 401);
+
+  const type = req.headers.get("Kick-Event-Type");
+  const eventId = req.headers.get("Kick-Event-Message-Id")!;
+  let body: any;
+  try {
+    body = JSON.parse(raw);
+  } catch {
+    return json({ error: "bad json" }, 400);
+  }
+
+  if (type === "chat.message.sent") {
+    const sb = db(env);
+    const conn = await getConnection(sb);
+    // Only count chat from the connected channel.
+    if (conn?.broadcaster_user_id && body?.broadcaster?.user_id !== conn.broadcaster_user_id) {
+      return json({ ok: true, ignored: "other channel" });
+    }
+    // Answer Kick fast; finish the work in the background.
+    ctx.waitUntil(
+      handleChatMessage(env, sb, eventId, body as ChatMessageEvent)
+        .then((r) => console.log(`chat ${body?.sender?.username}: ${r}`))
+        .catch((e) => console.error("chat handling failed:", (e as Error).message)),
+    );
+  }
+  return json({ ok: true });
+}
+
+async function handleKickCallback(req: Request, env: Env): Promise<Response> {
+  const url = new URL(req.url);
+  const back = (msg: string) => Response.redirect(`${url.origin}/dashboard/?kick=${encodeURIComponent(msg)}`, 302);
+  const code = url.searchParams.get("code");
+  const state = url.searchParams.get("state");
+  if (url.searchParams.get("error")) return back(`Kick said: ${url.searchParams.get("error")}`);
+  if (!code || !state) return back("Missing code from Kick");
+
+  const sb = db(env);
+  const { data: row } = await sb.from("oauth_states").select("*").eq("state", state).maybeSingle();
+  if (!row) return back("That login link expired. Try Connect again.");
+  await sb.from("oauth_states").delete().eq("state", state);
+
+  try {
+    const tokens = await exchangeCode(env, code, redirectUri(req), row.code_verifier);
+    const me = await getMe(tokens.access_token);
+    await saveTokens(sb, tokens, { broadcaster_user_id: me.user_id, broadcaster_name: me.name });
+    await ensureSubscriptions(tokens.access_token);
+    return back("connected");
+  } catch (e) {
+    console.error(e);
+    return back((e as Error).message.slice(0, 200));
+  }
+}

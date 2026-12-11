@@ -1,0 +1,92 @@
+# Stream Hub setup guide
+
+This gets stage 1 (chat points, `!points` / `!top`, and the dashboard) running.
+It takes about 20 minutes. You only do this once.
+
+You will use three websites: **Supabase** (the database and your dashboard login),
+**Cloudflare** (hosts the site), and **Kick** (your developer app).
+
+> Never paste a secret key into chat, into GitHub, or into any file in this repo.
+> Secrets only go into the Cloudflare "Variables and Secrets" page.
+
+---
+
+## 1. Supabase (database)
+
+1. Go to <https://supabase.com/dashboard> and click **New project**. Name it `stream-hub`,
+   pick a strong database password (save it in your password manager), and choose the
+   region closest to you (e.g. *East US*).
+2. When it's ready, open **SQL Editor → New query**. Open the file
+   `supabase/migrations/001_stage1_points.sql` from this repo, copy everything, paste it,
+   and click **Run**. You should see "Success. No rows returned".
+3. Make your dashboard login: **Authentication → Users → Add user → Create new user**.
+   Enter your email and a password, and tick **Auto Confirm User**.
+4. Stop anyone else from signing up: **Authentication → Sign In / Providers** and turn
+   **off** "Allow new users to sign up". Save.
+5. Get your keys: **Project Settings → API Keys**. Keep this tab open, you need:
+   - the **Project URL** (looks like `https://abcd1234.supabase.co`, shown on
+     **Project Settings → Data API** or on the project home page)
+   - the **Publishable key** (`sb_publishable_...`)
+   - the **Secret key** (`sb_secret_...`, click to reveal). This one is private.
+
+   (If your project only shows "anon" and "service_role" keys, use anon as the
+   publishable key and service_role as the secret key.)
+
+## 2. Cloudflare (hosting)
+
+1. Go to <https://dash.cloudflare.com> and sign up or log in (the free plan is fine).
+2. **Workers & Pages → Create → Import a repository**. Connect GitHub and pick
+   `garygarydavid/kick-stream-hub`.
+3. Leave the build settings as they are (the deploy command is `npx wrangler deploy`)
+   and click **Deploy**. The first deploy works even before the settings below exist.
+4. When it finishes you get a site address like
+   `https://kick-stream-hub.<your-name>.workers.dev`. That's your hub. Write it down.
+5. Open the Worker → **Settings → Variables and Secrets** and add these.
+   Use type **Text** for the first three and **Secret** for the rest:
+
+   | Name | Type | Value |
+   | --- | --- | --- |
+   | `SUPABASE_URL` | Text | your Supabase Project URL |
+   | `SUPABASE_PUBLISHABLE_KEY` | Text | the publishable key |
+   | `ADMIN_EMAIL` | Text | the email you used in Supabase step 3 |
+   | `KICK_CLIENT_ID` | Text | from Kick, step 3 below |
+   | `SUPABASE_SECRET_KEY` | **Secret** | the Supabase secret key |
+   | `KICK_CLIENT_SECRET` | **Secret** | from Kick, step 3 below |
+
+   Click **Deploy** after saving so the site picks them up.
+
+From now on, every change pushed to GitHub deploys automatically.
+
+## 3. Kick developer app
+
+1. Go to <https://kick.com/settings/developer> (Kick needs 2FA turned on for this).
+2. Click **Create new app** (making a fresh one is simplest; your old app can stay or be deleted).
+   - **App name**: whatever you want viewers to see for the bot, e.g. `garydavid bot`
+   - **Redirect URL**: `https://YOUR-SITE/auth/kick/callback`
+   - **Scopes**: tick `user:read`, `channel:read`, `chat:write`, `events:subscribe`
+   - **Enable webhooks**: On
+   - **Webhook URL**: `https://YOUR-SITE/webhooks/kick`
+
+   (Replace `YOUR-SITE` with your Cloudflare address from step 2.4. The dashboard also
+   shows both URLs under "Settings to paste into your Kick developer app".)
+3. Save, then copy the **Client ID** and **Client Secret** into Cloudflare (step 2.5)
+   and deploy again.
+
+## 4. Connect and test
+
+1. Open `https://YOUR-SITE/dashboard/` and log in with your Supabase email and password.
+2. Click **Connect Kick account** and approve it while logged into Kick as **garydavid**
+   (your streaming account, not a bot account).
+3. Back on the dashboard you should see "Connected as garydavid" and
+   "Receiving chat messages ✓".
+4. Type `hello` in your Kick chat, then `!points`. The bot should answer. Use the
+   **Bot test** box on the dashboard to check what name the bot posts under, and add
+   that name to "Usernames that never earn points" in Points settings.
+
+## Troubleshooting
+
+- **Dashboard says "not allowed"**: `ADMIN_EMAIL` must match your Supabase login email exactly.
+- **No points after chatting**: click **Re-check chat events**. In Cloudflare, open the
+  Worker → **Logs** to see each chat message and what happened to it.
+- **Kick says redirect mismatch**: the Redirect URL in the Kick app must match the one on
+  the dashboard exactly, including `https://` and no trailing slash.

@@ -1,0 +1,259 @@
+// Stream Hub dashboard. Talks to the site's /api routes with your login token.
+const cfg = window.HUB_CONFIG || {};
+const sb = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseKey);
+const $ = (s) => document.querySelector(s);
+const PAGE = 50;
+let page = 0;
+let session = null;
+
+function toast(msg, isError = false) {
+  const t = $("#toast");
+  t.textContent = msg;
+  t.className = "toast" + (isError ? " error-bg" : "");
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => t.classList.add("hidden"), 4000);
+}
+
+function esc(s) {
+  return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+}
+
+const fmt = (n) => Number(n || 0).toLocaleString();
+const when = (d) => (d ? new Date(d).toLocaleString() : "never");
+
+async function api(path, opts = {}) {
+  const res = await fetch(path, {
+    ...opts,
+    headers: {
+      Authorization: `Bearer ${session?.access_token}`,
+      ...(opts.body ? { "Content-Type": "application/json" } : {}),
+    },
+  });
+  const data = await res.json().catch(() => ({}));
+  if (res.status === 401) showLogin();
+  if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
+  return data;
+}
+
+// ---------- login ----------
+function showLogin() {
+  $("#login").classList.remove("hidden");
+  $("#app").classList.add("hidden");
+}
+function showApp() {
+  $("#login").classList.add("hidden");
+  $("#app").classList.remove("hidden");
+  loadHome();
+}
+
+$("#login-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  $("#login-error").textContent = "";
+  const { data, error } = await sb.auth.signInWithPassword({
+    email: $("#login-email").value.trim(),
+    password: $("#login-password").value,
+  });
+  if (error) return ($("#login-error").textContent = error.message);
+  session = data.session;
+  showApp();
+});
+
+$("#logout").addEventListener("click", async () => {
+  await sb.auth.signOut();
+  session = null;
+  showLogin();
+});
+
+sb.auth.onAuthStateChange((_evt, s) => (session = s));
+
+// ---------- tabs ----------
+document.querySelectorAll(".tab").forEach((btn) =>
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".tab").forEach((b) => b.classList.toggle("active", b === btn));
+    document.querySelectorAll(".tabpanel").forEach((p) => p.classList.add("hidden"));
+    $(`#tab-${btn.dataset.tab}`).classList.remove("hidden");
+    if (btn.dataset.tab === "home") loadHome();
+    if (btn.dataset.tab === "viewers") loadViewers();
+    if (btn.dataset.tab === "settings") loadSettings();
+  }),
+);
+
+// ---------- home ----------
+async function loadHome() {
+  try {
+    const s = await api("/api/status");
+    const k = s.kick;
+    $("#redirect-uri").textContent = k.redirect_uri;
+    $("#webhook-url").textContent = k.webhook_url;
+    $("#stat-viewers").textContent = fmt(s.stats.viewers);
+    $("#stat-top").textContent = fmt(s.stats.top_points);
+    let html;
+    if (!k.connected) {
+      html = `<p class="warn">Not connected. Click <b>Connect Kick account</b> and log in as your streaming account (garydavid).</p>`;
+    } else {
+      const events = (k.subscriptions || []).map((x) => x.event);
+      const chatOk = events.includes("chat.message.sent");
+      html = `<p class="ok">Connected as <b>${esc(k.broadcaster_name)}</b></p>
+        <p>${chatOk ? '<span class="ok">Receiving chat messages ✓</span>' : '<span class="warn">Not receiving chat yet. Click "Re-check chat events".</span>'}</p>`;
+      if (k.error) html += `<p class="error">${esc(k.error)}</p>`;
+    }
+    $("#kick-status").innerHTML = html;
+    $("#kick-connect").textContent = k.connected ? "Reconnect Kick account" : "Connect Kick account";
+    const { entries } = await api("/api/ledger");
+    $("#ledger").innerHTML =
+      entries.map((e) => `<tr><td>${when(e.created_at)}</td><td>${esc(e.viewers?.username)}</td>
+        <td class="${e.delta < 0 ? "neg" : "pos"}">${e.delta > 0 ? "+" : ""}${fmt(e.delta)}</td>
+        <td>${fmt(e.balance_after)}</td><td>${esc(e.reason)}</td></tr>`).join("") ||
+      `<tr><td colspan="5" class="muted">No changes yet.</td></tr>`;
+  } catch (e) {
+    toast(e.message, true);
+  }
+}
+
+$("#kick-connect").addEventListener("click", async () => {
+  try {
+    const { url } = await api("/api/kick/connect", { method: "POST" });
+    location.href = url;
+  } catch (e) {
+    toast(e.message, true);
+  }
+});
+$("#kick-resub").addEventListener("click", async () => {
+  try {
+    await api("/api/kick/resubscribe", { method: "POST" });
+    toast("Chat events checked");
+    loadHome();
+  } catch (e) {
+    toast(e.message, true);
+  }
+});
+$("#kick-disconnect").addEventListener("click", async () => {
+  if (!confirm("Disconnect Kick? Points stop until you connect again.")) return;
+  try {
+    await api("/api/kick/disconnect", { method: "POST" });
+    loadHome();
+  } catch (e) {
+    toast(e.message, true);
+  }
+});
+$("#test-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  try {
+    await api("/api/kick/test-message", { method: "POST", body: JSON.stringify({ content: $("#test-message").value }) });
+    $("#test-message").value = "";
+    toast("Sent to chat");
+  } catch (err) {
+    toast(err.message, true);
+  }
+});
+
+// ---------- viewers ----------
+async function loadViewers() {
+  const q = new URLSearchParams({
+    search: $("#viewer-search").value,
+    sort: $("#viewer-sort").value,
+    limit: PAGE,
+    offset: page * PAGE,
+  });
+  try {
+    const { viewers, total } = await api(`/api/viewers?${q}`);
+    $("#viewers").innerHTML =
+      viewers.map((v) => `<tr data-id="${v.kick_user_id}">
+        <td>${esc(v.username)}</td>
+        <td><b>${fmt(v.points)}</b></td>
+        <td>${fmt(v.message_count)}</td>
+        <td>${when(v.last_message_at)}</td>
+        <td class="row tight"><input type="number" class="delta" placeholder="+100 or -50" />
+          <button class="small adjust">Apply</button></td>
+        <td><label class="check"><input type="checkbox" class="earn" ${v.is_blocked ? "" : "checked"} /> on</label></td>
+      </tr>`).join("") || `<tr><td colspan="6" class="muted">No viewers yet. They show up after they chat.</td></tr>`;
+    $("#page-info").textContent = total ? `${page * PAGE + 1}–${Math.min(total, (page + 1) * PAGE)} of ${fmt(total)}` : "";
+    $("#prev").disabled = page === 0;
+    $("#next").disabled = (page + 1) * PAGE >= total;
+  } catch (e) {
+    toast(e.message, true);
+  }
+}
+
+$("#viewers").addEventListener("click", async (e) => {
+  if (!e.target.classList.contains("adjust")) return;
+  const tr = e.target.closest("tr");
+  const delta = Number(tr.querySelector(".delta").value);
+  if (!delta) return toast("Type a number like 100 or -50", true);
+  try {
+    const { points } = await api(`/api/viewers/${tr.dataset.id}/adjust`, {
+      method: "POST",
+      body: JSON.stringify({ delta, reason: "Dashboard adjustment" }),
+    });
+    toast(`New balance: ${fmt(points)}`);
+    loadViewers();
+  } catch (err) {
+    toast(err.message, true);
+  }
+});
+$("#viewers").addEventListener("change", async (e) => {
+  if (!e.target.classList.contains("earn")) return;
+  const tr = e.target.closest("tr");
+  try {
+    await api(`/api/viewers/${tr.dataset.id}`, { method: "PATCH", body: JSON.stringify({ is_blocked: !e.target.checked }) });
+    toast(e.target.checked ? "Earning turned on" : "Earning turned off");
+  } catch (err) {
+    toast(err.message, true);
+  }
+});
+let searchTimer;
+$("#viewer-search").addEventListener("input", () => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => ((page = 0), loadViewers()), 300);
+});
+$("#viewer-sort").addEventListener("change", () => ((page = 0), loadViewers()));
+$("#prev").addEventListener("click", () => ((page = Math.max(0, page - 1)), loadViewers()));
+$("#next").addEventListener("click", () => ((page += 1), loadViewers()));
+
+// ---------- settings ----------
+async function loadSettings() {
+  try {
+    const { settings } = await api("/api/status");
+    const f = $("#settings-form");
+    for (const el of f.elements) {
+      if (!el.name || !(el.name in settings)) continue;
+      const v = settings[el.name];
+      if (el.type === "checkbox") el.checked = v;
+      else if (Array.isArray(v)) el.value = v.join(", ");
+      else el.value = v;
+    }
+  } catch (e) {
+    toast(e.message, true);
+  }
+}
+$("#settings-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const body = {};
+  for (const el of e.target.elements) {
+    if (!el.name) continue;
+    body[el.name] = el.type === "checkbox" ? el.checked : el.value;
+  }
+  try {
+    await api("/api/settings", { method: "PUT", body: JSON.stringify(body) });
+    toast("Settings saved");
+  } catch (err) {
+    toast(err.message, true);
+  }
+});
+
+// ---------- start ----------
+(async () => {
+  const params = new URLSearchParams(location.search);
+  const kickMsg = params.get("kick");
+  if (kickMsg) {
+    toast(kickMsg === "connected" ? "Kick account connected!" : kickMsg, kickMsg !== "connected");
+    history.replaceState(null, "", "/dashboard/");
+  }
+  if (!cfg.supabaseUrl || !cfg.supabaseKey) {
+    document.body.innerHTML = "<p style='padding:2rem'>The site is missing SUPABASE_URL or SUPABASE_PUBLISHABLE_KEY. See SETUP.md.</p>";
+    return;
+  }
+  const { data } = await sb.auth.getSession();
+  session = data.session;
+  session ? showApp() : showLogin();
+})();

@@ -1,0 +1,12 @@
+export interface Env {
+  ASSETS: Fetcher;
+  SUPABASE_URL: string;
+  /** Public key (sb_publishable_... or the legacy "anon" key). Safe in the browser. */
+  SUPABASE_PUBLISHABLE_KEY: string;
+  /** Secret key (sb_secret_... or the legacy "service_role" key). Server only. */
+  SUPABASE_SECRET_KEY: string;
+  /** Only this email can use the dashboard. */
+  ADMIN_EMAIL: string;
+  KICK_CLIENT_ID: string;
+  KICK_CLIENT_SECRET: string;
+}

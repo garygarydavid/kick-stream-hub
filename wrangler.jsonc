@@ -1,0 +1,19 @@
+{
+  // Cloudflare Worker settings. Secrets are NOT stored here: add them in the
+  // Cloudflare dashboard (Worker -> Settings -> Variables and Secrets).
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "kick-stream-hub",
+  "main": "src/index.ts",
+  "compatibility_date": "2025-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  // Keep the variables you set in the Cloudflare dashboard when deploying.
+  "keep_vars": true,
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*", "/webhooks/*", "/auth/*", "/config.js"]
+  },
+  // Every 15 minutes: keep the Kick login fresh and re-subscribe to chat if Kick dropped it.
+  "triggers": { "crons": ["*/15 * * * *"] },
+  "observability": { "enabled": true }
+}

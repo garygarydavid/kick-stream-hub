@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Stream Hub Dashboard</title>
+  <link rel="stylesheet" href="/dashboard/style.css" />
+  <script src="/config.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+</head>
+<body>
+  <div id="toast" class="toast hidden"></div>
+
+  <!-- Login -->
+  <main id="login" class="center hidden">
+    <form id="login-form" class="card narrow">
+      <h1>Stream Hub</h1>
+      <p class="muted">Streamer login</p>
+      <label>Email <input type="email" id="login-email" required autocomplete="username" /></label>
+      <label>Password <input type="password" id="login-password" required autocomplete="current-password" /></label>
+      <button type="submit">Log in</button>
+      <p id="login-error" class="error"></p>
+    </form>
+  </main>
+
+  <!-- Dashboard -->
+  <div id="app" class="hidden">
+    <header>
+      <h1>Stream Hub</h1>
+      <nav>
+        <button class="tab active" data-tab="home">Home</button>
+        <button class="tab" data-tab="viewers">Viewers &amp; points</button>
+        <button class="tab" data-tab="settings">Points settings</button>
+      </nav>
+      <button id="logout" class="ghost">Log out</button>
+    </header>
+
+    <section id="tab-home" class="tabpanel">
+      <div class="grid">
+        <div class="card">
+          <h2>Kick connection</h2>
+          <div id="kick-status">Loading…</div>
+          <div class="row">
+            <button id="kick-connect">Connect Kick account</button>
+            <button id="kick-resub" class="ghost">Re-check chat events</button>
+            <button id="kick-disconnect" class="ghost danger">Disconnect</button>
+          </div>
+          <details>
+            <summary>Settings to paste into your Kick developer app</summary>
+            <p>Redirect URL: <code id="redirect-uri"></code></p>
+            <p>Webhook URL: <code id="webhook-url"></code></p>
+            <p>Scopes: <code>user:read channel:read chat:write events:subscribe</code></p>
+          </details>
+        </div>
+        <div class="card">
+          <h2>Quick stats</h2>
+          <div class="stats">
+            <div><span id="stat-viewers" class="big">0</span><span class="muted">viewers seen</span></div>
+            <div><span id="stat-top" class="big">0</span><span class="muted">most points</span></div>
+          </div>
+        </div>
+        <div class="card">
+          <h2>Bot test</h2>
+          <p class="muted">Send a message to your chat as the bot.</p>
+          <form id="test-form" class="row">
+            <input id="test-message" placeholder="Hello chat!" maxlength="500" />
+            <button type="submit">Send</button>
+          </form>
+        </div>
+        <div class="card wide">
+          <h2>Recent point changes</h2>
+          <table><thead><tr><th>When</th><th>Viewer</th><th>Change</th><th>Balance</th><th>Reason</th></tr></thead>
+          <tbody id="ledger"></tbody></table>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-viewers" class="tabpanel hidden">
+      <div class="card">
+        <div class="row">
+          <input id="viewer-search" placeholder="Search username…" />
+          <select id="viewer-sort">
+            <option value="points">Most points</option>
+            <option value="recent">Recently chatted</option>
+          </select>
+        </div>
+        <table>
+          <thead><tr><th>Viewer</th><th>Points</th><th>Messages</th><th>Last chat</th><th>Change points</th><th>Earning</th></tr></thead>
+          <tbody id="viewers"></tbody>
+        </table>
+        <div class="row">
+          <button id="prev" class="ghost">Previous</button>
+          <span id="page-info" class="muted"></span>
+          <button id="next" class="ghost">Next</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-settings" class="tabpanel hidden">
+      <form id="settings-form" class="card narrow-wide">
+        <h2>Points</h2>
+        <label class="check"><input type="checkbox" name="points_enabled" /> Viewers earn points for chatting</label>
+        <label>Points per chat message <input type="number" min="0" name="points_per_message" /></label>
+        <label>Seconds between rewarded messages (stops spam farming) <input type="number" min="0" name="message_cooldown_seconds" /></label>
+        <label class="check"><input type="checkbox" name="award_broadcaster" /> Let my own messages earn points</label>
+        <label>Usernames that never earn points (your bot, other bots), separated by commas
+          <textarea name="ignored_usernames" rows="2"></textarea></label>
+        <h2>TTS</h2>
+        <label>Points needed for one TTS message <input type="number" min="0" name="tts_cost" /></label>
+        <p class="muted">TTS voices and controls arrive in stage 2.</p>
+        <h2>Chat bot</h2>
+        <label class="check"><input type="checkbox" name="bot_enabled" /> Bot answers chat commands (!points, !top, !commands)</label>
+        <label>Seconds a viewer must wait between commands <input type="number" min="0" name="command_cooldown_seconds" /></label>
+        <button type="submit">Save settings</button>
+      </form>
+    </section>
+  </div>
+
+  <script src="/dashboard/app.js"></script>
+</body>
+</html>
