@@ -1,1 +1,21 @@
-/* daily widget styles */
+/* daily overlay widget */
+.widget-daily.visible { display: flex; flex-direction: column; gap: 12px; align-items: flex-start; }
+.widget-daily:empty { display: none; }
+.daily-card { display: flex; gap: 16px; align-items: center; width: 100%; box-sizing: border-box; padding: 14px 20px;
+  animation: hub-in .35s ease, daily-glow 1.6s ease-in-out infinite alternate; }
+.daily-flame { font-size: 54px; line-height: 1; animation: daily-pop .6s ease; }
+.daily-body { flex: 1; min-width: 0; }
+.daily-card h3 { margin: 0 0 2px; font-size: 24px; letter-spacing: .05em; }
+.daily-user { font-size: 32px; font-weight: 800; word-wrap: break-word; }
+.daily-reward { font-size: 22px; font-weight: 700; color: #ffd34d; }
+.daily-reward .hub-muted { font-size: 18px; font-weight: 600; }
+.daily-milestone { border-color: #ff8a3d; }
+.daily-milestone h3 { color: #ff8a3d; }
+.daily-best { border-color: #ffd34d; }
+.daily-best h3 { color: #ffd34d; }
+.daily-pill { background: rgba(11, 14, 12, 0.85); color: #fff; border: 2px solid #53fc18; border-radius: 999px;
+  padding: 6px 16px; font-size: 18px; font-weight: 600; animation: hub-in .35s ease; }
+.daily-pill b { color: #53fc18; }
+.daily-pill span { color: #b5c4ba; font-weight: 500; }
+@keyframes daily-pop { 0% { transform: scale(.2) rotate(-20deg); } 70% { transform: scale(1.25); } 100% { transform: none; } }
+@keyframes daily-glow { from { box-shadow: 0 10px 40px rgba(0,0,0,.5); } to { box-shadow: 0 10px 40px rgba(255, 160, 60, .45); } }

@@ -1,1 +1,41 @@
-/* hype widget styles */
+/* hype meter widget (zone "top", 900px wide) */
+.widget-hype { width: 100%; }
+.widget.widget-hype:empty { display: none; }
+.hype-card { position: relative; padding: 12px 18px 14px; overflow: visible; transition: border-color .3s ease, box-shadow .3s ease; }
+.hype-card.hype-still { animation: none; }
+.hype-head { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+.hype-lvl { font-size: 24px; font-weight: 900; letter-spacing: .06em; color: #53fc18; }
+.hype-lvl b { color: #fff; }
+.hype-flames { font-size: 24px; line-height: 1; animation: hype-flicker .6s ease-in-out infinite alternate; }
+.hype-spacer { flex: 1; }
+.hype-boost { background: #ffc94d; color: #0b0e0c; font-weight: 900; font-size: 20px; letter-spacing: .04em;
+  padding: 4px 12px; border-radius: 999px; box-shadow: 0 0 18px rgba(255, 201, 77, .6); animation: hype-pulse 1.4s ease-in-out infinite; }
+.hype-boost b { font-variant-numeric: tabular-nums; }
+.hype-bar { position: relative; height: 34px; background: rgba(255, 255, 255, .08); border: 2px solid rgba(83, 252, 24, .35); border-radius: 999px; overflow: hidden; }
+.hype-fill { height: 100%; width: 0; border-radius: 999px; background: linear-gradient(90deg, #2fb10a, #53fc18 60%, #c6ff5e);
+  transition: width .25s linear; box-shadow: 0 0 16px rgba(83, 252, 24, .6); }
+.hype-pct { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 19px; font-weight: 800;
+  color: #fff; text-shadow: 0 1px 3px rgba(0, 0, 0, .9); font-variant-numeric: tabular-nums; }
+.hype-card.hype-hot { border-color: #ff8a1f; box-shadow: 0 0 28px rgba(255, 120, 20, .55), 0 10px 40px rgba(0, 0, 0, .5); }
+.hype-card.hype-hot .hype-fill { background: linear-gradient(90deg, #53fc18, #ffc94d 55%, #ff6a1f); box-shadow: 0 0 22px rgba(255, 140, 30, .8); }
+.hype-card.hype-max { border-color: #ff4d1f; animation: hype-glow 1s ease-in-out infinite alternate; }
+.hype-card.hype-max .hype-fill { background: linear-gradient(90deg, #ffc94d, #ff6a1f, #ff2d55); }
+
+/* level-up celebration, drops below the bar */
+.hype-cele { position: absolute; left: 50%; top: calc(100% + 14px); transform: translateX(-50%); white-space: nowrap; text-align: center;
+  background: rgba(11, 14, 12, .92); border: 3px solid #ffc94d; border-radius: 18px; padding: 12px 30px;
+  box-shadow: 0 0 40px rgba(255, 201, 77, .6); animation: hype-cele-in .6s cubic-bezier(.2, 1.6, .4, 1) both, hype-cele-out .5s ease 6s forwards; }
+.hype-cele.hype-cele-still { animation: hype-cele-out .5s ease 5.5s forwards; }
+.hype-cele-title { font-size: 54px; font-weight: 900; letter-spacing: .05em; color: #ffc94d; text-shadow: 0 0 20px rgba(255, 140, 30, .9); }
+.hype-cele-sub { font-size: 22px; font-weight: 700; color: #fff; margin-top: 2px; }
+
+.hype-ended { text-align: center; }
+.hype-over { font-size: 30px; font-weight: 900; letter-spacing: .06em; color: #53fc18; }
+.hype-over-sub { font-size: 20px; color: #e8f0ea; margin-top: 4px; }
+.hype-solo { display: flex; justify-content: center; }
+
+@keyframes hype-flicker { from { transform: scale(1) rotate(-3deg); } to { transform: scale(1.15) rotate(3deg); } }
+@keyframes hype-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.06); } }
+@keyframes hype-glow { from { box-shadow: 0 0 20px rgba(255, 77, 31, .5); } to { box-shadow: 0 0 45px rgba(255, 77, 31, .95); } }
+@keyframes hype-cele-in { from { opacity: 0; transform: translateX(-50%) scale(.3); } to { opacity: 1; transform: translateX(-50%) scale(1); } }
+@keyframes hype-cele-out { to { opacity: 0; transform: translateX(-50%) translateY(-10px); } }

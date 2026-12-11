@@ -118,11 +118,14 @@ begin
       returning * into v;
   end if;
 
-  insert into public.points_daily (kick_user_id, day, messages, chat_points)
-  values (p_user_id, public.channel_today(), 1, award)
-  on conflict (kick_user_id, day) do update
-    set messages = public.points_daily.messages + 1,
-        chat_points = public.points_daily.chat_points + excluded.chat_points;
+  -- The streamer is left out of daily stats so they never top their own leaderboards.
+  if not p_is_broadcaster then
+    insert into public.points_daily (kick_user_id, day, messages, chat_points)
+    values (p_user_id, public.channel_today(), 1, award)
+    on conflict (kick_user_id, day) do update
+      set messages = public.points_daily.messages + 1,
+          chat_points = public.points_daily.chat_points + excluded.chat_points;
+  end if;
 
   return jsonb_build_object('duplicate', false, 'awarded', can_award, 'award', award, 'points', v.points);
 end;

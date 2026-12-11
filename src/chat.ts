@@ -61,9 +61,24 @@ export async function handleChatMessage(
   };
   const who = { userId, username, isBroadcaster };
 
-  // Features that need to see every message, commands included (giveaway winners claiming).
-  await runOnAnyMessage(env, sb, settings, info);
+  // Commands answer first; then features that watch every message (giveaway claims, hype,
+  // rank-ups, streak reminders) run, so they never slow down a reply.
+  try {
+    return await routeMessage(env, sb, settings, info, who, ev, data);
+  } finally {
+    await runOnAnyMessage(env, sb, settings, info);
+  }
+}
 
+async function routeMessage(
+  env: Env,
+  sb: SupabaseClient,
+  settings: Awaited<ReturnType<typeof getSettings>>,
+  info: ChatInfo,
+  who: { userId: number; username: string; isBroadcaster: boolean },
+  ev: ChatMessageEvent,
+  data: any,
+): Promise<string> {
   const cmd = parseCommand(info.content);
   if (cmd) {
     // 1. Built-in commands (!points, !top, !voices, !commands)

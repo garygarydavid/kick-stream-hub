@@ -6,7 +6,7 @@ import { json } from "./http";
 import { handleApi, redirectUri } from "./api";
 import { handleOverlay } from "./overlay";
 import { handleChatMessage, type ChatMessageEvent } from "./chat";
-import { ensureSubscriptions, exchangeCode, getAccessToken, getConnection, getMe, saveTokens, verifyKickWebhook } from "./kick";
+import { ensureSubscriptions, exchangeCode, getAccessToken, getConnection, getMe, kickApi, saveTokens, verifyKickWebhook } from "./kick";
 
 export default {
   async fetch(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
@@ -53,7 +53,10 @@ export default {
     // Keep the Kick token fresh and make sure chat events are still subscribed.
     try {
       const token = await getAccessToken(sb, env);
-      if (token) await ensureSubscriptions(token);
+      if (token) {
+        await ensureSubscriptions(token);
+        await syncLiveStatus(sb, token);
+      }
     } catch (e) {
       console.error("scheduled Kick check failed:", (e as Error).message);
     }
@@ -148,21 +151,39 @@ async function handleKickEvent(env: Env, eventId: string, ev: KickEvent) {
     if (dupErr.code === "23505") return;
     throw new Error(dupErr.message);
   }
-  if (ev.type === "live" || ev.type === "offline") {
-    await sb
-      .from("settings")
-      .update({ is_live: ev.type === "live", live_since: ev.type === "live" ? new Date().toISOString() : null })
-      .eq("id", 1);
-  } else {
-    await sb.from("kick_activity").insert({
-      event_type: ev.type,
-      kick_user_id: ev.userId,
-      username: ev.username,
-      amount: ev.amount,
-    });
+  const { error } =
+    ev.type === "live" || ev.type === "offline"
+      ? await sb
+          .from("settings")
+          .update({ is_live: ev.type === "live", live_since: ev.type === "live" ? new Date().toISOString() : null })
+          .eq("id", 1)
+      : await sb.from("kick_activity").insert({
+          event_type: ev.type,
+          kick_user_id: ev.userId,
+          username: ev.username,
+          amount: ev.amount,
+        });
+  if (error) {
+    // Let Kick's retry try again.
+    await sb.from("kick_events").delete().eq("message_id", eventId);
+    throw new Error(error.message);
   }
   console.log(`event ${ev.type} ${ev.username ?? ""} x${ev.amount}`);
   await runOnEvent(env, sb, await getSettings(sb), ev);
+}
+
+/** Reads whether the channel is live right now (in case a live/offline webhook was missed). */
+async function syncLiveStatus(sb: ReturnType<typeof db>, token: string) {
+  const r = await kickApi<{ data: { stream?: { is_live?: boolean; start_time?: string } }[] }>(token, "/channels");
+  const stream = r.data?.[0]?.stream;
+  if (!stream) return;
+  const live = Boolean(stream.is_live);
+  const { data: cur } = await sb.from("settings").select("is_live").eq("id", 1).single();
+  if (cur && cur.is_live === live) return;
+  await sb
+    .from("settings")
+    .update({ is_live: live, live_since: live ? stream.start_time || new Date().toISOString() : null })
+    .eq("id", 1);
 }
 
 async function handleKickCallback(req: Request, env: Env): Promise<Response> {
@@ -183,6 +204,7 @@ async function handleKickCallback(req: Request, env: Env): Promise<Response> {
     const me = await getMe(tokens.access_token);
     await saveTokens(sb, tokens, { broadcaster_user_id: me.user_id, broadcaster_name: me.name });
     await ensureSubscriptions(tokens.access_token);
+    await syncLiveStatus(sb, tokens.access_token).catch(() => {});
     return back("connected");
   } catch (e) {
     console.error(e);
