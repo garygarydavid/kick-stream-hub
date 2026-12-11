@@ -1,0 +1,6 @@
+/dashboard/*
+  Cache-Control: no-cache
+/overlay/*
+  Cache-Control: no-cache
+/
+  Cache-Control: no-cache
