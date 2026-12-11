@@ -28,6 +28,12 @@ export interface Settings {
   tts_timezone: string;
   fish_model: string;
   overlay_key: string;
+  // stage 4
+  points_multiplier: number;
+  multiplier_until: string | null;
+  multiplier_reason: string | null;
+  is_live: boolean;
+  live_since: string | null;
 }
 
 export async function getSettings(sb: SupabaseClient): Promise<Settings> {

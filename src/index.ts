@@ -1,6 +1,7 @@
 import type { Env } from "./env";
 import { db, getSettings } from "./db";
-import { runTicks } from "./features/core";
+import { runOnEvent, runTicks } from "./features/core";
+import type { KickEvent } from "./features/types";
 import { json } from "./http";
 import { handleApi, redirectUri } from "./api";
 import { handleOverlay } from "./overlay";
@@ -101,7 +102,67 @@ async function handleWebhook(req: Request, env: Env, ctx: ExecutionContext): Pro
         .catch((e) => console.error("chat handling failed:", (e as Error).message)),
     );
   }
+  const ev = toKickEvent(type, body);
+  if (ev) {
+    const sb = db(env);
+    const conn = await getConnection(sb);
+    if (conn?.broadcaster_user_id && Number(body?.broadcaster?.user_id) !== Number(conn.broadcaster_user_id)) {
+      return json({ ok: true, ignored: "other channel" });
+    }
+    ctx.waitUntil(handleKickEvent(env, eventId, ev).catch((e) => console.error(`${type} failed:`, (e as Error).message)));
+  }
   return json({ ok: true });
+}
+
+/** Turns a Kick webhook into the simple event shape features use. */
+export function toKickEvent(type: string | null, body: any): KickEvent | null {
+  const who = (u: any) => ({ userId: u?.user_id ?? null, username: u?.username ?? null });
+  switch (type) {
+    case "channel.followed":
+      return { type: "follow", ...who(body?.follower), amount: 1, raw: body };
+    case "channel.subscription.new":
+      return { type: "sub", ...who(body?.subscriber), amount: Number(body?.duration) || 1, raw: body };
+    case "channel.subscription.renewal":
+      return { type: "resub", ...who(body?.subscriber), amount: Number(body?.duration) || 1, raw: body };
+    case "channel.subscription.gifts":
+      return {
+        type: "gift_subs",
+        ...(body?.gifter?.is_anonymous ? { userId: null, username: null } : who(body?.gifter)),
+        amount: Array.isArray(body?.giftees) ? body.giftees.length || 1 : 1,
+        raw: body,
+      };
+    case "kicks.gifted":
+      return { type: "kicks", ...who(body?.sender), amount: Number(body?.gift?.amount) || 0, raw: body };
+    case "livestream.status.updated":
+      return { type: body?.is_live ? "live" : "offline", userId: null, username: null, amount: 1, raw: body };
+    default:
+      return null;
+  }
+}
+
+async function handleKickEvent(env: Env, eventId: string, ev: KickEvent) {
+  const sb = db(env);
+  // Kick can resend the same event; only handle it once.
+  const { error: dupErr } = await sb.from("kick_events").insert({ message_id: eventId, event_type: ev.type });
+  if (dupErr) {
+    if (dupErr.code === "23505") return;
+    throw new Error(dupErr.message);
+  }
+  if (ev.type === "live" || ev.type === "offline") {
+    await sb
+      .from("settings")
+      .update({ is_live: ev.type === "live", live_since: ev.type === "live" ? new Date().toISOString() : null })
+      .eq("id", 1);
+  } else {
+    await sb.from("kick_activity").insert({
+      event_type: ev.type,
+      kick_user_id: ev.userId,
+      username: ev.username,
+      amount: ev.amount,
+    });
+  }
+  console.log(`event ${ev.type} ${ev.username ?? ""} x${ev.amount}`);
+  await runOnEvent(env, sb, await getSettings(sb), ev);
 }
 
 async function handleKickCallback(req: Request, env: Env): Promise<Response> {

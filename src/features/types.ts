@@ -65,6 +65,18 @@ export interface ApiCtx extends BaseCtx {
   body: any;
 }
 
+/** A non-chat event from Kick (follow, sub, gift, kicks) or a stream going live/offline. */
+export interface KickEvent {
+  /** "follow" | "sub" | "resub" | "gift_subs" | "kicks" | "live" | "offline" */
+  type: "follow" | "sub" | "resub" | "gift_subs" | "kicks" | "live" | "offline";
+  userId: number | null;
+  username: string | null;
+  /** Number of gifted subs, kicks amount, sub months; 1 otherwise. */
+  amount: number;
+  /** The raw Kick payload. */
+  raw: any;
+}
+
 export interface Feature {
   /** Short id, lowercase, used in URLs and overlay events, e.g. "polls". */
   name: string;
@@ -85,6 +97,11 @@ export interface Feature {
    * Throw HttpError(status, message) for user-facing errors.
    */
   api?(ctx: ApiCtx, method: string, subpath: string): Promise<Response | null>;
+  /**
+   * Follows, subs, gifted subs, kicks, and the stream going live/offline. Already de-duplicated.
+   * Note: a gifted-subs event does NOT also fire one "sub" per recipient.
+   */
+  onEvent?(ctx: BaseCtx, event: KickEvent): Promise<void>;
   /** What the overlay widget should show right now (null = hide). Also used on the dashboard home. */
   overlayState?(ctx: BaseCtx): Promise<unknown>;
   /**

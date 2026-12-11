@@ -107,7 +107,7 @@ audio.addEventListener("error", () => current && !soundLocked && finish("failed"
 /**
  * window.HubOverlay.register(name, { zone, render(el, state, helpers) })
  *  - name: same as the feature's name on the server ("polls", ...)
- *  - zone: "left" | "right" | "center"
+ *  - zone: "left" | "right" | "center" | "top"
  *  - render: draw `state` into `el` (state is null when there is nothing to show; the core hides el).
  *    Called on load and every time the server pushes a new state. Keep your own timers in el.dataset or closures.
  *  helpers: { esc, fmt, secondsLeft(iso), clock(sec), tick() }

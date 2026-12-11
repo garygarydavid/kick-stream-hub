@@ -129,7 +129,7 @@ export async function handleApi(req: Request, env: Env, path: string): Promise<R
         getConnection(sb),
         sb.from("viewers").select("*", { count: "exact", head: true }),
         sb.from("viewers").select("points").order("points", { ascending: false }).limit(1),
-        sb.from("kick_events").select("received_at").neq("event_type", "rejected").order("received_at", { ascending: false }).limit(1),
+        sb.from("kick_events").select("received_at").eq("event_type", "chat.message.sent").order("received_at", { ascending: false }).limit(1),
         sb.from("kick_events").select("received_at").eq("event_type", "rejected").order("received_at", { ascending: false }).limit(1),
       ]);
       let subscriptions: unknown[] | null = null;

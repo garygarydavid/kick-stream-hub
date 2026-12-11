@@ -19,6 +19,7 @@ html, body { margin: 0; background: transparent; overflow: hidden; width: 100vw;
 .zone { position: absolute; display: flex; flex-direction: column; gap: 16px; }
 .zone-left { top: 40px; left: 40px; width: 520px; }
 .zone-right { top: 40px; right: 40px; width: 520px; align-items: stretch; }
+.zone-top { top: 16px; left: 50%; transform: translateX(-50%); width: 900px; align-items: center; }
 .zone-center { top: 140px; left: 50%; transform: translateX(-50%); width: 820px; align-items: center; }
 .widget { display: none; }
 .widget.visible { display: block; }

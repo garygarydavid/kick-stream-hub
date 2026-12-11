@@ -6,6 +6,11 @@ export const KICK_SCOPES = ["user:read", "channel:read", "chat:write", "events:s
 export const WEBHOOK_EVENTS = [
   { name: "chat.message.sent", version: 1 },
   { name: "livestream.status.updated", version: 1 },
+  { name: "channel.followed", version: 1 },
+  { name: "channel.subscription.new", version: 1 },
+  { name: "channel.subscription.renewal", version: 1 },
+  { name: "channel.subscription.gifts", version: 1 },
+  { name: "kicks.gifted", version: 1 },
 ];
 
 export interface KickCreds {
@@ -167,11 +172,17 @@ export async function ensureSubscriptions(token: string) {
   const existing = await listSubscriptions(token);
   const have = new Set(existing.filter((s) => s.method === "webhook" || !s.method).map((s) => s.event));
   const missing = WEBHOOK_EVENTS.filter((e) => !have.has(e.name));
-  if (missing.length) {
-    await kickApi(token, "/events/subscriptions", {
-      method: "POST",
-      body: JSON.stringify({ events: missing, method: "webhook" }),
-    });
+  // One at a time, so an event Kick refuses (e.g. a missing scope) can't block chat.
+  for (const ev of missing) {
+    try {
+      await kickApi(token, "/events/subscriptions", {
+        method: "POST",
+        body: JSON.stringify({ events: [ev], method: "webhook" }),
+      });
+    } catch (e) {
+      if (ev.name === "chat.message.sent") throw e;
+      console.error(`could not subscribe to ${ev.name}:`, (e as Error).message);
+    }
   }
   return listSubscriptions(token);
 }

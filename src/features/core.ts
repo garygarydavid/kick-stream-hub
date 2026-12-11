@@ -4,7 +4,7 @@ import type { Settings } from "../db";
 import { sendChat } from "../kick";
 import { notifyOverlay } from "../tts";
 import { HttpError, json } from "../http";
-import type { ApiCtx, BaseCtx, ChatCtx, CommandDef, Feature } from "./types";
+import type { ApiCtx, BaseCtx, ChatCtx, CommandDef, Feature, KickEvent } from "./types";
 import { FEATURES } from "./index";
 
 export function makeBaseCtx(env: Env, sb: SupabaseClient, settings: Settings, feature: string): BaseCtx {
@@ -95,6 +95,19 @@ export async function runOnChat(env: Env, sb: SupabaseClient, settings: Settings
     }
   }
   return null;
+}
+
+/** Passes a follow/sub/gift/kicks/live event to every feature. */
+export async function runOnEvent(env: Env, sb: SupabaseClient, settings: Settings, event: KickEvent) {
+  await Promise.all(
+    FEATURES.filter((f) => f.onEvent).map(async (f) => {
+      try {
+        await f.onEvent!(makeBaseCtx(env, sb, settings, f.name), event);
+      } catch (e) {
+        console.error(`[${f.name}] onEvent failed:`, (e as Error).message);
+      }
+    }),
+  );
 }
 
 /** Runs every feature's timer job. Errors in one feature don't stop the others. */
