@@ -52,6 +52,7 @@ You will use three websites: **Supabase** (the database and your dashboard login
    | `KICK_CLIENT_ID` | Text | from Kick, step 3 below |
    | `SUPABASE_SECRET_KEY` | **Secret** | the Supabase secret key |
    | `KICK_CLIENT_SECRET` | **Secret** | from Kick, step 3 below |
+| `FISH_API_KEY` | **Secret** | from Fish Audio (stage 2, step 5.2) |
 
    Click **Deploy** after saving so the site picks them up.
 
@@ -82,6 +83,23 @@ From now on, every change pushed to GitHub deploys automatically.
 4. Type `hello` in your Kick chat, then `!points`. The bot should answer. Use the
    **Bot test** box on the dashboard to check what name the bot posts under, and add
    that name to "Usernames that never earn points" in Points settings.
+
+## 5. Stage 2: TTS and the OBS overlay
+
+1. **Database:** in Supabase open **SQL Editor → New query**, paste everything from
+   `supabase/migrations/002_stage2_tts.sql`, and click **Run**.
+2. **Fish Audio key:** go to <https://fish.audio> → your account → **API Keys** and create a key.
+   In Cloudflare, add it as `FISH_API_KEY` with type **Secret**, then deploy.
+3. **Your voices:** on fish.audio open each of your custom voices. The voice ID is the long code in
+   the page address (`fish.audio/m/THIS-PART`). On the dashboard **TTS** tab, add each voice with a
+   name, a command (e.g. `gary` makes `!gary`), and that ID.
+4. **OBS:** on the TTS tab, copy the overlay link. In OBS add a **Browser** source, paste the link,
+   set width 1920 and height 1080, and tick **Control audio via OBS**. Keep the link private.
+5. **Test:** press **Test** next to a voice. You should hear it in OBS. Then try `!gary hello chat`
+   in your Kick chat.
+
+Viewers can type `!voices` to see the voice commands. If Fish Audio fails, the viewer gets their
+points back automatically.
 
 ## Troubleshooting
 

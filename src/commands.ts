@@ -9,7 +9,7 @@ export function parseCommand(content: string): { name: string; args: string[]; r
 }
 
 /** Built-in command names. TTS voice commands (stage 2) may not use these. */
-export const BUILTIN_COMMANDS = ["points", "top", "commands"];
+export const BUILTIN_COMMANDS = ["points", "top", "commands", "voices", "tts"];
 
 export function cleanUsername(s: string): string {
   return s.replace(/^@/, "").trim();

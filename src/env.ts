@@ -9,4 +9,6 @@ export interface Env {
   ADMIN_EMAIL: string;
   KICK_CLIENT_ID: string;
   KICK_CLIENT_SECRET: string;
+  /** Fish Audio API key (Secret). */
+  FISH_API_KEY: string;
 }

@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Stream Hub Overlay</title>
+  <link rel="stylesheet" href="/overlay/overlay.css" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+</head>
+<body>
+  <!-- Add this page to OBS as a Browser Source (1920x1080). Background stays transparent. -->
+  <div id="tts" class="tts">
+    <div class="tts-head"><span id="tts-user"></span><span id="tts-voice" class="voice"></span></div>
+    <div id="tts-text" class="tts-text"></div>
+  </div>
+  <div id="status" class="status"></div>
+  <audio id="audio" preload="auto"></audio>
+  <script src="/overlay/overlay.js"></script>
+</body>
+</html>

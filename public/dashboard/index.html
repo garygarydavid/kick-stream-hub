@@ -30,6 +30,7 @@
       <nav>
         <button class="tab active" data-tab="home">Home</button>
         <button class="tab" data-tab="viewers">Viewers &amp; points</button>
+        <button class="tab" data-tab="tts">TTS</button>
         <button class="tab" data-tab="settings">Points settings</button>
       </nav>
       <button id="logout" class="ghost">Log out</button>
@@ -96,6 +97,68 @@
       </div>
     </section>
 
+    <section id="tab-tts" class="tabpanel hidden">
+      <div class="grid">
+        <div class="card">
+          <h2>Controls</h2>
+          <div id="tts-state" class="muted">Loading…</div>
+          <div class="row">
+            <button id="tts-pause">Pause TTS</button>
+            <button id="tts-skip" class="ghost">Skip current</button>
+            <button id="tts-clear" class="ghost danger">Clear queue</button>
+          </div>
+          <label class="check"><input type="checkbox" id="tts-refund" /> Give points back when I skip or clear</label>
+        </div>
+        <div class="card">
+          <h2>OBS overlay</h2>
+          <p class="muted">In OBS add a <b>Browser</b> source with this link, width 1920, height 1080. Tick "Control audio via OBS".</p>
+          <div class="row"><input id="overlay-url" readonly /><button id="overlay-copy" class="small">Copy</button></div>
+          <div class="row"><button id="overlay-regen" class="ghost small">Make a new link (if the old one leaked)</button></div>
+          <p id="fish-warning" class="warn hidden">FISH_API_KEY isn't set in Cloudflare yet, so TTS can't speak.</p>
+        </div>
+        <div class="card wide">
+          <h2>Queue</h2>
+          <table><thead><tr><th>#</th><th>Viewer</th><th>Voice</th><th>Message</th><th>Status</th><th></th></tr></thead>
+          <tbody id="tts-queue"></tbody></table>
+        </div>
+        <div class="card wide">
+          <h2>Voices</h2>
+          <p class="muted">Each voice is its own chat command. Viewers type <code>!command their message</code>. Leave price empty to use the normal TTS price.</p>
+          <table><thead><tr><th>Name</th><th>Command</th><th>Fish voice ID</th><th>Price</th><th>Speed</th><th>On</th><th></th></tr></thead>
+          <tbody id="tts-voices"></tbody></table>
+          <form id="voice-form" class="row">
+            <input name="name" placeholder="Name (e.g. Gary)" required />
+            <input name="command" placeholder="Command (e.g. gary)" required />
+            <input name="fish_voice_id" placeholder="Fish voice ID" required />
+            <input name="cost" type="number" min="0" placeholder="Price (optional)" />
+            <button type="submit">Add voice</button>
+          </form>
+        </div>
+        <form id="tts-settings-form" class="card wide">
+          <h2>TTS settings</h2>
+          <label class="check"><input type="checkbox" name="tts_enabled" /> TTS commands are on</label>
+          <div class="grid tight-grid">
+            <label>Points per TTS <input type="number" min="0" name="tts_cost" /></label>
+            <label>Max characters per message <input type="number" min="1" max="1000" name="tts_max_chars" /></label>
+            <label>Seconds between TTS per viewer <input type="number" min="0" name="tts_user_cooldown_seconds" /></label>
+            <label>Max TTS per day (0 = no limit) <input type="number" min="0" name="tts_daily_cap" /></label>
+            <label>Max messages waiting in line <input type="number" min="1" name="tts_max_queue" /></label>
+            <label>Volume (0 to 100) <input type="number" min="0" max="100" name="tts_volume" /></label>
+          </div>
+          <label>Blocked words (separated by commas). Messages with these are refused and nobody is charged.
+            <textarea name="tts_blocked_words" rows="3"></textarea></label>
+          <label>Fish model (leave empty for Fish's default, or e.g. s1, s2-pro)
+            <input name="fish_model" /></label>
+          <button type="submit">Save TTS settings</button>
+        </form>
+        <div class="card wide">
+          <h2>Recent TTS</h2>
+          <table><thead><tr><th>When</th><th>Viewer</th><th>Voice</th><th>Message</th><th>Result</th></tr></thead>
+          <tbody id="tts-history"></tbody></table>
+        </div>
+      </div>
+    </section>
+
     <section id="tab-settings" class="tabpanel hidden">
       <form id="settings-form" class="card narrow-wide">
         <h2>Points</h2>
@@ -105,9 +168,6 @@
         <label class="check"><input type="checkbox" name="award_broadcaster" /> Let my own messages earn points</label>
         <label>Usernames that never earn points (your bot, other bots), separated by commas
           <textarea name="ignored_usernames" rows="2"></textarea></label>
-        <h2>TTS</h2>
-        <label>Points needed for one TTS message <input type="number" min="0" name="tts_cost" /></label>
-        <p class="muted">TTS voices and controls arrive in stage 2.</p>
         <h2>Chat bot</h2>
         <label class="check"><input type="checkbox" name="bot_enabled" /> Bot answers chat commands (!points, !top, !commands)</label>
         <label>Seconds a viewer must wait between commands <input type="number" min="0" name="command_cooldown_seconds" /></label>

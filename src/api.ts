@@ -1,6 +1,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Env } from "./env";
 import { db, getSettings } from "./db";
+import { BUILTIN_COMMANDS } from "./commands";
+import { cleanTtsText, notifyOverlay } from "./tts";
 import { HttpError, json } from "./http";
 import {
   authorizeUrl,
@@ -32,7 +34,7 @@ export function redirectUri(req: Request): string {
   return `${new URL(req.url).origin}/auth/kick/callback`;
 }
 
-const SETTING_FIELDS: Record<string, "bool" | "int" | "list"> = {
+const SETTING_FIELDS: Record<string, "bool" | "int" | "list" | "text"> = {
   points_enabled: "bool",
   points_per_message: "int",
   message_cooldown_seconds: "int",
@@ -41,6 +43,15 @@ const SETTING_FIELDS: Record<string, "bool" | "int" | "list"> = {
   award_broadcaster: "bool",
   ignored_usernames: "list",
   command_cooldown_seconds: "int",
+  tts_enabled: "bool",
+  tts_paused: "bool",
+  tts_max_chars: "int",
+  tts_user_cooldown_seconds: "int",
+  tts_daily_cap: "int",
+  tts_max_queue: "int",
+  tts_blocked_words: "list",
+  tts_volume: "int",
+  fish_model: "text",
 };
 
 function cleanSettings(body: any): Record<string, unknown> {
@@ -49,6 +60,7 @@ function cleanSettings(body: any): Record<string, unknown> {
     if (!(k in body)) continue;
     const v = body[k];
     if (type === "bool") out[k] = Boolean(v);
+    else if (type === "text") out[k] = String(v ?? "").trim().slice(0, 100);
     else if (type === "int") {
       const n = Math.floor(Number(v));
       if (!Number.isFinite(n) || n < 0 || n > 1_000_000) throw new HttpError(400, `${k} must be a number from 0 to 1,000,000`);
@@ -57,6 +69,46 @@ function cleanSettings(body: any): Record<string, unknown> {
       const arr = Array.isArray(v) ? v : String(v).split(/[\s,]+/);
       out[k] = [...new Set(arr.map((s: string) => String(s).replace(/^@/, "").trim().toLowerCase()).filter(Boolean))];
     }
+  }
+  if ("tts_volume" in out && Number(out.tts_volume) > 100) throw new HttpError(400, "Volume goes from 0 to 100");
+  if ("tts_max_chars" in out && (Number(out.tts_max_chars) < 1 || Number(out.tts_max_chars) > 1000)) {
+    throw new HttpError(400, "TTS character limit must be 1 to 1000");
+  }
+  if ("tts_max_queue" in out && Number(out.tts_max_queue) < 1) throw new HttpError(400, "Queue size must be at least 1");
+  return out;
+}
+
+function cleanVoice(body: any, partial: boolean): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  if (!partial || "name" in body) {
+    const name = String(body.name || "").trim().slice(0, 40);
+    if (!name) throw new HttpError(400, "Give the voice a name");
+    out.name = name;
+  }
+  if (!partial || "command" in body) {
+    const command = String(body.command || "").trim().replace(/^!/, "").toLowerCase();
+    if (!/^[a-z0-9_]{1,25}$/.test(command)) throw new HttpError(400, "Command can only use letters, numbers and _ (no spaces)");
+    if (BUILTIN_COMMANDS.includes(command)) throw new HttpError(400, `!${command} is already a built-in command`);
+    out.command = command;
+  }
+  if (!partial || "fish_voice_id" in body) {
+    const id = String(body.fish_voice_id || "").trim();
+    if (!/^[A-Za-z0-9_-]{6,64}$/.test(id)) throw new HttpError(400, "Paste the Fish Audio voice ID (letters and numbers)");
+    out.fish_voice_id = id;
+  }
+  if ("enabled" in body) out.enabled = Boolean(body.enabled);
+  if ("cost" in body) {
+    if (body.cost === "" || body.cost === null || body.cost === undefined) out.cost = null;
+    else {
+      const n = Math.floor(Number(body.cost));
+      if (!Number.isFinite(n) || n < 0) throw new HttpError(400, "Cost must be 0 or more (or empty for the normal price)");
+      out.cost = n;
+    }
+  }
+  if ("speed" in body) {
+    const sp = Number(body.speed);
+    if (!(sp >= 0.5 && sp <= 2)) throw new HttpError(400, "Speed must be between 0.5 and 2");
+    out.speed = sp;
   }
   return out;
 }
@@ -114,6 +166,8 @@ export async function handleApi(req: Request, env: Env, path: string): Promise<R
         .select()
         .single();
       if (error) throw new HttpError(400, error.message);
+      await notifyOverlay(env, data.overlay_key, "settings", { volume: data.tts_volume, paused: data.tts_paused });
+      if (data.tts_paused === false) await notifyOverlay(env, data.overlay_key, "queue");
       return json({ settings: data });
     }
 
@@ -171,6 +225,102 @@ export async function handleApi(req: Request, env: Env, path: string): Promise<R
         .limit(50);
       if (error) throw new HttpError(400, error.message);
       return json({ entries: data });
+    }
+
+    // ---------- TTS ----------
+    if (path === "/api/tts" && method === "GET") {
+      const settings = await getSettings(sb);
+      const [voices, queue, history] = await Promise.all([
+        sb.from("tts_voices").select("*").order("name"),
+        sb.from("tts_requests").select("*").in("status", ["queued", "playing"]).order("id"),
+        sb.from("tts_requests").select("*").not("status", "in", "(queued,playing)").order("id", { ascending: false }).limit(30),
+      ]);
+      return json({
+        voices: voices.data ?? [],
+        queue: queue.data ?? [],
+        history: history.data ?? [],
+        overlay_url: `${url.origin}/overlay/?key=${settings.overlay_key}`,
+        fish_key_set: Boolean(env.FISH_API_KEY),
+      });
+    }
+
+    if (path === "/api/tts/voices" && method === "POST") {
+      const voice = cleanVoice(await req.json(), false);
+      const { data, error } = await sb.from("tts_voices").insert(voice).select().single();
+      if (error) throw new HttpError(400, error.code === "23505" ? "Another voice already uses that command" : error.message);
+      return json({ voice: data });
+    }
+
+    m = path.match(/^\/api\/tts\/voices\/(\d+)$/);
+    if (m && method === "PATCH") {
+      const update = cleanVoice(await req.json(), true);
+      const { data, error } = await sb.from("tts_voices").update(update).eq("id", Number(m[1])).select().single();
+      if (error) throw new HttpError(400, error.code === "23505" ? "Another voice already uses that command" : error.message);
+      return json({ voice: data });
+    }
+    if (m && method === "DELETE") {
+      const { error } = await sb.from("tts_voices").delete().eq("id", Number(m[1]));
+      if (error) throw new HttpError(400, error.message);
+      return json({ ok: true });
+    }
+
+    if (path === "/api/tts/test" && method === "POST") {
+      const body: any = await req.json();
+      const settings = await getSettings(sb);
+      const { data: voice } = await sb.from("tts_voices").select("*").eq("id", Number(body.voice_id)).maybeSingle();
+      if (!voice) throw new HttpError(404, "Voice not found");
+      const text = cleanTtsText(String(body.text || `Hi chat, this is ${voice.name}.`), settings.tts_max_chars);
+      const { error } = await sb.from("tts_requests").insert({
+        kick_user_id: null,
+        username: "Dashboard test",
+        voice_id: voice.id,
+        voice_name: voice.name,
+        fish_voice_id: voice.fish_voice_id,
+        speed: voice.speed,
+        text,
+        cost: 0,
+      });
+      if (error) throw new HttpError(400, error.message);
+      await notifyOverlay(env, settings.overlay_key, "queue");
+      return json({ ok: true });
+    }
+
+    if (path === "/api/tts/skip" && method === "POST") {
+      const body: any = await req.json().catch(() => ({}));
+      const settings = await getSettings(sb);
+      let q = sb
+        .from("tts_requests")
+        .update({ status: "skipped", finished_at: new Date().toISOString() })
+        .in("status", ["queued", "playing"]);
+      q = body.id ? q.eq("id", Number(body.id)) : q.eq("status", "playing");
+      const { data, error } = await q.select("id");
+      if (error) throw new HttpError(400, error.message);
+      if (body.refund) for (const r of data ?? []) await sb.rpc("refund_tts", { p_request_id: r.id, p_reason: "TTS skipped, refunded" });
+      await notifyOverlay(env, settings.overlay_key, "skip", { ids: (data ?? []).map((r) => r.id) });
+      await notifyOverlay(env, settings.overlay_key, "queue");
+      return json({ skipped: data?.length ?? 0 });
+    }
+
+    if (path === "/api/tts/clear" && method === "POST") {
+      const body: any = await req.json().catch(() => ({}));
+      const settings = await getSettings(sb);
+      const { data, error } = await sb
+        .from("tts_requests")
+        .update({ status: "skipped", finished_at: new Date().toISOString(), error: "queue cleared" })
+        .in("status", ["queued", "playing"])
+        .select("id");
+      if (error) throw new HttpError(400, error.message);
+      if (body.refund) for (const r of data ?? []) await sb.rpc("refund_tts", { p_request_id: r.id, p_reason: "TTS queue cleared, refunded" });
+      await notifyOverlay(env, settings.overlay_key, "skip", { ids: (data ?? []).map((r) => r.id) });
+      return json({ cleared: data?.length ?? 0 });
+    }
+
+    if (path === "/api/overlay-key/regenerate" && method === "POST") {
+      const key = randomString(18).replace(/[^A-Za-z0-9]/g, "x");
+      const old = await getSettings(sb);
+      await sb.from("settings").update({ overlay_key: key }).eq("id", 1);
+      await notifyOverlay(env, old.overlay_key, "settings", { reload: true });
+      return json({ overlay_url: `${url.origin}/overlay/?key=${key}` });
     }
 
     if (path === "/api/kick/connect" && method === "POST") {

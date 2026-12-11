@@ -7,10 +7,11 @@ and an OBS overlay, all managed from one dashboard.
 
 ## Stages
 
-1. **Chat points + dashboard** (done): viewers earn points for chatting (with a cooldown),
+1. **Chat points + dashboard** (live): viewers earn points for chatting (with a cooldown),
    `!points`, `!points @name`, `!top`, `!commands`; dashboard to tune settings, adjust points and connect Kick.
-2. **TTS + OBS overlay**: custom Fish Audio voices as chat commands (e.g. `!gary hello`),
-   queue, skip, filters, daily cap.
+2. **TTS + OBS overlay** (built): custom Fish Audio voices as chat commands (e.g. `!gary hello`),
+   `!voices`, a queue with skip/pause/clear, blocked words, character limit, per-viewer cooldown,
+   daily cap, and automatic refunds if Fish fails. Overlay at `/overlay/?key=...`.
 3. **Interactive moments**: polls, predictions, giveaways on the overlay.
 
 ## How it fits together

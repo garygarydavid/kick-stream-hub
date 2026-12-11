@@ -43,3 +43,10 @@ details { margin-top: 1rem; } summary { cursor: pointer; color: var(--muted); }
 .big { font-size: 2rem; font-weight: 700; }
 .toast { position: fixed; bottom: 1.25rem; right: 1.25rem; background: var(--accent); color: var(--accent-ink); padding: .7rem 1rem; border-radius: 8px; font-weight: 600; z-index: 10; }
 .toast.error-bg { background: var(--danger); color: #fff; }
+.tight-grid { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0 1rem; }
+td.msg { max-width: 420px; word-break: break-word; }
+.pill { display: inline-block; padding: .1rem .5rem; border-radius: 999px; font-size: .8rem; background: var(--line); }
+.pill.playing { background: var(--accent); color: var(--accent-ink); }
+.pill.failed { background: var(--danger); color: #fff; }
+td input.inline { width: 90px; margin: 0; padding: .3rem .4rem; }
+@media (max-width: 700px) { header nav { flex-wrap: wrap; } table { font-size: .85rem; } th, td { padding: .35rem; } }

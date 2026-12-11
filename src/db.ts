@@ -16,6 +16,18 @@ export interface Settings {
   award_broadcaster: boolean;
   ignored_usernames: string[];
   command_cooldown_seconds: number;
+  // stage 2 (TTS)
+  tts_enabled: boolean;
+  tts_paused: boolean;
+  tts_max_chars: number;
+  tts_user_cooldown_seconds: number;
+  tts_daily_cap: number;
+  tts_max_queue: number;
+  tts_blocked_words: string[];
+  tts_volume: number;
+  tts_timezone: string;
+  fish_model: string;
+  overlay_key: string;
 }
 
 export async function getSettings(sb: SupabaseClient): Promise<Settings> {

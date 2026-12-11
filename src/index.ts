@@ -2,6 +2,7 @@ import type { Env } from "./env";
 import { db } from "./db";
 import { json } from "./http";
 import { handleApi, redirectUri } from "./api";
+import { handleOverlay } from "./overlay";
 import { handleChatMessage, type ChatMessageEvent } from "./chat";
 import { ensureSubscriptions, exchangeCode, getAccessToken, getConnection, getMe, saveTokens, verifyKickWebhook } from "./kick";
 
@@ -20,6 +21,14 @@ export default {
 
     if (path === "/webhooks/kick" && req.method === "POST") return handleWebhook(req, env, ctx);
     if (path === "/auth/kick/callback") return handleKickCallback(req, env);
+    if (path.startsWith("/api/overlay/")) {
+      try {
+        return await handleOverlay(req, env, path);
+      } catch (e) {
+        console.error(e);
+        return json({ error: (e as Error).message }, 500);
+      }
+    }
     if (path.startsWith("/api/")) return handleApi(req, env, path);
 
     return env.ASSETS.fetch(req);
@@ -29,6 +38,7 @@ export default {
     const sb = db(env);
     // Clean up old duplicate-check rows and stale login attempts.
     await sb.from("kick_events").delete().lt("received_at", new Date(Date.now() - 3 * 86400_000).toISOString());
+    await sb.from("tts_requests").delete().lt("created_at", new Date(Date.now() - 30 * 86400_000).toISOString());
     await sb.from("oauth_states").delete().lt("created_at", new Date(Date.now() - 3600_000).toISOString());
     // Keep the Kick token fresh and make sure chat events are still subscribed.
     try {

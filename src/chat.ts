@@ -2,7 +2,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Env } from "./env";
 import { getSettings } from "./db";
 import { sendChat } from "./kick";
-import { cleanUsername, formatPoints, parseCommand } from "./commands";
+import { BUILTIN_COMMANDS, cleanUsername, formatPoints, parseCommand } from "./commands";
+import { handleVoiceCommand, listVoices } from "./tts";
 
 export interface KickUser {
   user_id: number | null;
@@ -49,7 +50,18 @@ export async function handleChatMessage(
   if (!settings.bot_enabled) return "bot disabled";
   if (settings.ignored_usernames.includes(username.toLowerCase())) return "ignored user";
 
-  const reply = await runCommand(sb, cmd.name, cmd.args, { userId, username, isBroadcaster }, settings.tts_cost);
+  const who = { userId, username, isBroadcaster };
+
+  // Voice commands like "!gary hello chat". These have their own TTS cooldown.
+  if (!BUILTIN_COMMANDS.includes(cmd.name)) {
+    const { data: voice } = await sb.from("tts_voices").select("*").eq("command", cmd.name).eq("enabled", true).maybeSingle();
+    if (!voice) return `unknown command !${cmd.name}`;
+    const ttsReply = await handleVoiceCommand(env, sb, settings, voice, cmd.rest, who);
+    if (ttsReply) await sendChat(sb, env, ttsReply, ev.message_id);
+    return `tts !${cmd.name}`;
+  }
+
+  const reply = await runCommand(sb, cmd.name, cmd.args, who, settings.tts_cost);
   if (!reply) return `unknown command !${cmd.name}`;
 
   // The broadcaster is never rate limited.
@@ -96,8 +108,17 @@ async function runCommand(
       if (!data?.length) return "Nobody has points yet. Start chatting!";
       return "Top points: " + data.map((v, i) => `${i + 1}. ${v.username} (${formatPoints(v.points)})`).join(" | ");
     }
-    case "commands":
-      return "Commands: !points, !points @name, !top";
+    case "voices":
+    case "tts": {
+      const voices = await listVoices(sb);
+      if (!voices.length) return "No TTS voices are set up yet.";
+      return `TTS voices (${formatPoints(ttsCost)} points): ` + voices.map((v) => `!${v.command}`).join(" ") + ` | e.g. !${voices[0].command} hello chat`;
+    }
+    case "commands": {
+      const voices = await listVoices(sb);
+      const tts = voices.length ? ` | TTS: ${voices.map((v) => `!${v.command}`).join(" ")} <message>` : "";
+      return `Commands: !points, !points @name, !top, !voices${tts}`;
+    }
     default:
       return null;
   }

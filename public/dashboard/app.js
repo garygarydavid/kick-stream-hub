@@ -75,8 +75,14 @@ document.querySelectorAll(".tab").forEach((btn) =>
     if (btn.dataset.tab === "home") loadHome();
     if (btn.dataset.tab === "viewers") loadViewers();
     if (btn.dataset.tab === "settings") loadSettings();
+    clearInterval(ttsTimer);
+    if (btn.dataset.tab === "tts") {
+      loadTts(true);
+      ttsTimer = setInterval(() => loadTts(false), 5000);
+    }
   }),
 );
+let ttsTimer;
 
 // ---------- home ----------
 async function loadHome() {
@@ -238,6 +244,175 @@ $("#settings-form").addEventListener("submit", async (e) => {
   try {
     await api("/api/settings", { method: "PUT", body: JSON.stringify(body) });
     toast("Settings saved");
+  } catch (err) {
+    toast(err.message, true);
+  }
+});
+
+// ---------- TTS ----------
+let ttsSettings = {};
+
+function fillForm(form, settings) {
+  for (const el of form.elements) {
+    if (!el.name || !(el.name in settings)) continue;
+    const v = settings[el.name];
+    if (el.type === "checkbox") el.checked = v;
+    else if (Array.isArray(v)) el.value = v.join(", ");
+    else el.value = v ?? "";
+  }
+}
+function readForm(form) {
+  const body = {};
+  for (const el of form.elements) {
+    if (!el.name) continue;
+    body[el.name] = el.type === "checkbox" ? el.checked : el.value;
+  }
+  return body;
+}
+
+async function loadTts(withSettings) {
+  try {
+    const t = await api("/api/tts");
+    if (withSettings) {
+      const { settings } = await api("/api/status");
+      ttsSettings = settings;
+      fillForm($("#tts-settings-form"), settings);
+    }
+    $("#overlay-url").value = t.overlay_url;
+    $("#fish-warning").classList.toggle("hidden", t.fish_key_set);
+    $("#tts-pause").textContent = ttsSettings.tts_paused ? "Resume TTS" : "Pause TTS";
+    const playing = t.queue.find((q) => q.status === "playing");
+    $("#tts-state").innerHTML =
+      (ttsSettings.tts_enabled === false ? '<span class="warn">TTS commands are off.</span> ' : "") +
+      (ttsSettings.tts_paused ? '<span class="warn">Paused: messages wait in line.</span> ' : "") +
+      (playing ? `Playing: <b>${esc(playing.username)}</b> (${esc(playing.voice_name)})` : "Nothing playing.") +
+      ` ${t.queue.filter((q) => q.status === "queued").length} waiting.`;
+    $("#tts-queue").innerHTML =
+      t.queue.map((q, i) => `<tr><td>${i + 1}</td><td>${esc(q.username)}</td><td>${esc(q.voice_name)}</td>
+        <td class="msg">${esc(q.text)}</td><td><span class="pill ${q.status}">${q.status}</span></td>
+        <td><button class="small ghost skip-one" data-id="${q.id}">Skip</button></td></tr>`).join("") ||
+      `<tr><td colspan="6" class="muted">Queue is empty.</td></tr>`;
+    // Don't redraw the voices table while you're typing in it.
+    if (!document.activeElement || !$("#tts-voices").contains(document.activeElement)) {
+      $("#tts-voices").innerHTML =
+        t.voices.map((v) => `<tr data-id="${v.id}">
+          <td>${esc(v.name)}</td><td><code>!${esc(v.command)}</code></td><td><code>${esc(v.fish_voice_id)}</code></td>
+          <td><input class="inline v-cost" type="number" min="0" value="${v.cost ?? ""}" placeholder="${ttsSettings.tts_cost ?? ""}" /></td>
+          <td><input class="inline v-speed" type="number" min="0.5" max="2" step="0.1" value="${v.speed}" /></td>
+          <td><input type="checkbox" class="v-on" ${v.enabled ? "checked" : ""} /></td>
+          <td class="row tight"><button class="small v-save">Save</button><button class="small ghost v-test">Test</button>
+            <button class="small ghost danger v-del">Delete</button></td></tr>`).join("") ||
+        `<tr><td colspan="7" class="muted">No voices yet. Add your first one below.</td></tr>`;
+    }
+    $("#tts-history").innerHTML =
+      t.history.map((h) => `<tr><td>${when(h.created_at)}</td><td>${esc(h.username)}</td><td>${esc(h.voice_name)}</td>
+        <td class="msg">${esc(h.text)}</td><td><span class="pill ${h.status}">${h.status}${h.refunded ? " (refunded)" : ""}</span>
+        ${h.error ? `<div class="muted">${esc(h.error)}</div>` : ""}</td></tr>`).join("") ||
+      `<tr><td colspan="5" class="muted">No TTS yet.</td></tr>`;
+  } catch (e) {
+    toast(e.message, true);
+  }
+}
+
+$("#tts-settings-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  try {
+    const { settings } = await api("/api/settings", { method: "PUT", body: JSON.stringify(readForm(e.target)) });
+    ttsSettings = settings;
+    toast("TTS settings saved");
+    loadTts(false);
+  } catch (err) {
+    toast(err.message, true);
+  }
+});
+$("#tts-pause").addEventListener("click", async () => {
+  try {
+    const { settings } = await api("/api/settings", { method: "PUT", body: JSON.stringify({ tts_paused: !ttsSettings.tts_paused }) });
+    ttsSettings = settings;
+    toast(settings.tts_paused ? "TTS paused" : "TTS resumed");
+    loadTts(false);
+  } catch (err) {
+    toast(err.message, true);
+  }
+});
+async function skip(body) {
+  try {
+    const r = await api("/api/tts/skip", { method: "POST", body: JSON.stringify({ ...body, refund: $("#tts-refund").checked }) });
+    toast(r.skipped ? "Skipped" : "Nothing to skip");
+    loadTts(false);
+  } catch (err) {
+    toast(err.message, true);
+  }
+}
+$("#tts-skip").addEventListener("click", () => skip({}));
+$("#tts-queue").addEventListener("click", (e) => {
+  if (e.target.classList.contains("skip-one")) skip({ id: Number(e.target.dataset.id) });
+});
+$("#tts-clear").addEventListener("click", async () => {
+  if (!confirm("Clear every TTS message waiting in line?")) return;
+  try {
+    const r = await api("/api/tts/clear", { method: "POST", body: JSON.stringify({ refund: $("#tts-refund").checked }) });
+    toast(`Cleared ${r.cleared}`);
+    loadTts(false);
+  } catch (err) {
+    toast(err.message, true);
+  }
+});
+$("#overlay-copy").addEventListener("click", async () => {
+  try {
+    await navigator.clipboard.writeText($("#overlay-url").value);
+    toast("Overlay link copied");
+  } catch {
+    $("#overlay-url").select();
+  }
+});
+$("#overlay-regen").addEventListener("click", async () => {
+  if (!confirm("Make a new overlay link? The old link stops working and you'll need to paste the new one into OBS.")) return;
+  try {
+    const r = await api("/api/overlay-key/regenerate", { method: "POST" });
+    $("#overlay-url").value = r.overlay_url;
+    toast("New link made. Update it in OBS.");
+  } catch (err) {
+    toast(err.message, true);
+  }
+});
+$("#voice-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  try {
+    await api("/api/tts/voices", { method: "POST", body: JSON.stringify(readForm(e.target)) });
+    e.target.reset();
+    toast("Voice added");
+    loadTts(false);
+  } catch (err) {
+    toast(err.message, true);
+  }
+});
+$("#tts-voices").addEventListener("click", async (e) => {
+  const tr = e.target.closest("tr");
+  if (!tr || !tr.dataset.id) return;
+  const id = tr.dataset.id;
+  try {
+    if (e.target.classList.contains("v-save")) {
+      await api(`/api/tts/voices/${id}`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          cost: tr.querySelector(".v-cost").value,
+          speed: tr.querySelector(".v-speed").value,
+          enabled: tr.querySelector(".v-on").checked,
+        }),
+      });
+      toast("Voice saved");
+      document.activeElement.blur();
+      loadTts(false);
+    } else if (e.target.classList.contains("v-test")) {
+      await api("/api/tts/test", { method: "POST", body: JSON.stringify({ voice_id: Number(id) }) });
+      toast("Test sent to the overlay (it plays in OBS)");
+      loadTts(false);
+    } else if (e.target.classList.contains("v-del")) {
+      if (!confirm("Delete this voice?")) return;
+      await api(`/api/tts/voices/${id}`, { method: "DELETE" });
+      loadTts(false);
+    }
   } catch (err) {
     toast(err.message, true);
   }
