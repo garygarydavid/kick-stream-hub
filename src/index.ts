@@ -42,6 +42,8 @@ export default {
 
 async function handleWebhook(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
   const raw = await req.text();
+  const type = req.headers.get("Kick-Event-Type");
+  console.log(`webhook received: ${type}`);
   let ok = false;
   try {
     ok = await verifyKickWebhook(req, raw);
@@ -49,9 +51,11 @@ async function handleWebhook(req: Request, env: Env, ctx: ExecutionContext): Pro
     console.error("signature check error:", (e as Error).message);
     return json({ error: "could not verify" }, 500); // Kick will retry
   }
-  if (!ok) return json({ error: "bad signature" }, 401);
+  if (!ok) {
+    console.error("webhook rejected: signature did not match");
+    return json({ error: "bad signature" }, 401);
+  }
 
-  const type = req.headers.get("Kick-Event-Type");
   const eventId = req.headers.get("Kick-Event-Message-Id")!;
   let body: any;
   try {
@@ -64,7 +68,8 @@ async function handleWebhook(req: Request, env: Env, ctx: ExecutionContext): Pro
     const sb = db(env);
     const conn = await getConnection(sb);
     // Only count chat from the connected channel.
-    if (conn?.broadcaster_user_id && body?.broadcaster?.user_id !== conn.broadcaster_user_id) {
+    if (conn?.broadcaster_user_id && Number(body?.broadcaster?.user_id) !== Number(conn.broadcaster_user_id)) {
+      console.log(`ignored chat from other channel ${body?.broadcaster?.user_id}`);
       return json({ ok: true, ignored: "other channel" });
     }
     // Answer Kick fast; finish the work in the background.
