@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Env } from "./env";
-import { getSettings } from "./db";
+import { getSettings, type Settings } from "./db";
 import { sendChat } from "./kick";
 import { BUILTIN_COMMANDS, cleanUsername, formatPoints, parseCommand } from "./commands";
 import { handleVoiceCommand, listVoices } from "./tts";
@@ -84,7 +84,7 @@ async function routeMessage(
   if (cmd) {
     // 1. Built-in commands (!points, !top, !voices, !commands)
     if (BUILTIN_COMMANDS.includes(cmd.name)) {
-      const reply = await runCommand(sb, cmd.name, cmd.args, who, settings.tts_cost);
+      const reply = await runCommand(sb, cmd.name, cmd.args, who, settings.tts_cost, settings);
       if (!reply) return `unknown command !${cmd.name}`;
       if (!(await cooldownOk(sb, info))) return "command cooldown";
       await sendChat(sb, env, reply, ev.message_id);
@@ -125,12 +125,13 @@ async function cooldownOk(sb: SupabaseClient, info: ChatInfo): Promise<boolean> 
   return Boolean(data);
 }
 
-async function runCommand(
+export async function runCommand(
   sb: SupabaseClient,
   name: string,
   args: string[],
   who: { userId: number; username: string; isBroadcaster: boolean },
   ttsCost: number,
+  settings?: Pick<Settings, "tts_enabled" | "tts_paused" | "tts_max_chars">,
 ): Promise<string | null> {
   switch (name) {
     case "points": {
@@ -160,18 +161,31 @@ async function runCommand(
       if (!data?.length) return "Nobody has points yet. Start chatting!";
       return "Top points: " + data.map((v, i) => `${i + 1}. ${v.username} (${formatPoints(v.points)})`).join(" | ");
     }
-    case "voices":
-    case "tts": {
+    case "voices": {
       const voices = await listVoices(sb);
       if (!voices.length) return "No TTS voices are set up yet.";
-      return `TTS voices (${formatPoints(ttsCost)} points): ` + voices.map((v) => `!${v.command}`).join(" ") + ` | e.g. !${voices[0].command} hello chat`;
+      const list = voices
+        .map((v) => {
+          const cost = v.cost ?? ttsCost;
+          return `!${v.command}${cost !== ttsCost ? ` (${formatPoints(cost)} pts)` : ""}`;
+        })
+        .join("  ");
+      return `🎙️ TTS voices: ${list} | Type a voice and your message, e.g. !${voices[0].command} hello chat`.slice(0, 480);
+    }
+    case "tts": {
+      const voices = await listVoices(sb);
+      if (!voices.length || settings?.tts_enabled === false) return "TTS is turned off right now.";
+      const cost = ttsCost > 0 ? `costs ${formatPoints(ttsCost)} points` : "is free right now";
+      const paused = settings?.tts_paused ? " (TTS is paused at the moment.)" : "";
+      const max = settings?.tts_max_chars ? ` Max ${settings.tts_max_chars} characters.` : "";
+      return `🔊 TTS ${cost}. Type a voice command plus your message, like !${voices[0].command} hello chat.${max} Type !voices to see every voice and !points to check your points.${paused}`.slice(0, 480);
     }
     case "commands": {
       const voices = await listVoices(sb);
       const tts = voices.length ? ` | TTS: ${voices.map((v) => `!${v.command}`).join(" ")} <message>` : "";
       const extra = featureHelp();
       const games = extra.length ? ` | ${extra.join(", ")}` : "";
-      return `Commands: !points, !points @name, !top, !voices${tts}${games}`.slice(0, 480);
+      return `Commands: !points, !points @name, !top, !tts, !voices${tts}${games}`.slice(0, 480);
     }
     default:
       return null;
