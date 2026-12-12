@@ -32,7 +32,8 @@ export async function handleChatMessage(
   ev: ChatMessageEvent,
 ): Promise<string> {
   const userId = ev.sender?.user_id;
-  const username = ev.sender?.username;
+  // Kick bot accounts arrive as "@name"; store every name without the @ so ignore lists match.
+  const username = ev.sender?.username ? cleanUsername(ev.sender.username) : null;
   if (!userId || !username) return "skipped: anonymous sender";
 
   const isBroadcaster = ev.broadcaster?.user_id === userId;
