@@ -1,44 +1,30 @@
-/* giveaways overlay widget (center zone). Header/foot pieces (.ov-*) live in overlay.css. */
-.widget-giveaways { width: 720px; }
-.gw { text-align: center; padding: 24px 30px 22px; }
-.gw.gw-still { animation: none; }
-.gw-head { justify-content: center; }
-.gw-head .hub-tag { font-size: 18px; }
-.gw-head .hub-dot { font-size: 18px; }
-.gw-prize { margin-top: 2px; font-size: 44px; font-weight: 900; line-height: 1.1; letter-spacing: -0.01em; overflow-wrap: anywhere;
-  background: var(--hub-grad-gold); -webkit-background-clip: text; background-clip: text; color: transparent; }
-.gw.muted .gw-prize { background: none; color: var(--hub-text); }
-.gw-points { margin-top: 8px; display: inline-block; padding: 4px 16px; border-radius: 999px; font-size: 24px; font-weight: 800;
-  background: rgba(83, 252, 24, 0.14); color: var(--hub-green); }
-.gw-extras { margin-top: 12px; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
-.gw-extras .hub-tag { font-size: 16px; padding: 6px 12px; letter-spacing: 0.06em; }
-.gw-join { margin-top: 16px; font-size: 30px; font-weight: 800; }
-.gw-join .ov-cmd { font-size: 30px; padding: 2px 14px; border-radius: 10px; box-shadow: var(--hub-glow-green); }
-.gw-join.gw-shut { color: var(--hub-muted); font-size: 26px; }
-.gw-stats { justify-content: center; gap: 24px; font-size: 22px; }
-.gw-entries { color: var(--hub-muted); font-weight: 600; }
-.gw-entries b { display: inline-block; color: var(--hub-text); font-size: 32px; font-weight: 900; margin-right: 4px; }
-.gw-wait { font-weight: 700; color: var(--hub-text); }
-.gw-closed .gw-wait, .gw-drawing .gw-wait { color: #b79cff; }
-.gw-ended .gw-wait { color: var(--hub-muted); }
+/* giveaways overlay widget (center zone, 760px). v2 "Broadcast": building blocks (.v-*) live in /shared/theme.css. */
+.widget-giveaways { width: 760px; }
+.gw .v-body { padding-bottom: 16px; }
+.gw-prize { margin: 0; font-size: 56px; line-height: 1.05; color: var(--v-paper); overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.gw.gold .gw-prize { color: var(--v-gold); }
+.gw.mute .gw-prize { color: var(--v-mute); }
+.gw-sub { display: flex; flex-wrap: wrap; gap: 8px 24px; margin-top: 8px; }
+.gw-count { font-size: 30px; color: var(--v-paper); }
+.gw-wait { color: var(--v-mute); }
 
-/* Winner slots */
-.gw-slots { margin-top: 16px; display: flex; flex-direction: column; gap: 10px; }
-.gw-slot { padding: 12px 16px; border-radius: 14px; background: rgba(255, 255, 255, 0.06);
-  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.08); transition: box-shadow 0.3s, background 0.3s, opacity 0.3s; }
-.gw-name { font-size: 38px; font-weight: 900; line-height: 1.15; min-height: 46px; overflow-wrap: anywhere; }
-.gw-status { margin-top: 2px; font-size: 22px; font-weight: 700; color: var(--hub-muted); min-height: 28px; font-variant-numeric: tabular-nums; }
-.gw-slot.spinning { box-shadow: inset 0 0 0 2px var(--hub-purple), var(--hub-glow-purple); }
-.gw-slot.spinning .gw-name { color: var(--hub-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.gw-slot.landed { animation: gw-pop 0.6s var(--hub-pop); }
-.gw-slot.pending { background: rgba(255, 200, 61, 0.1); box-shadow: inset 0 0 0 2px var(--hub-gold), var(--hub-glow-gold); }
-.gw-slot.pending .gw-name { color: var(--hub-gold); }
-.gw-slot.pending .gw-status { color: var(--hub-text); }
-.gw-slot.claimed, .gw-slot.won { background: linear-gradient(120deg, rgba(255, 200, 61, 0.22), rgba(255, 157, 46, 0.1));
-  box-shadow: inset 0 0 0 2px var(--hub-gold), var(--hub-glow-gold); }
-.gw-slot.claimed .gw-name, .gw-slot.won .gw-name { background: var(--hub-grad-gold); -webkit-background-clip: text; background-clip: text; color: transparent; }
-.gw-slot.claimed .gw-status, .gw-slot.won .gw-status { color: var(--hub-green); font-weight: 900; }
+/* Winner slots: [no.] [NAME ......] [STATUS] [0:45] */
+.gw-slots { margin: 0; padding: 0 var(--v-pad) 8px; list-style: none; }
+.gw-slot {
+  display: flex; gap: 12px; align-items: center;
+  padding: 16px 0; border-top: 1px solid var(--v-rule); transition: opacity 0.3s;
+}
+.gw-slot:first-child { border-top: 1px solid var(--v-rule); }
+.gw-name { font-size: var(--v-fs-d1); line-height: 1.05; min-height: 1.05em; color: var(--v-paper); flex: 1; min-width: 0;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gw-claim:empty { display: none; }
+.gw-slot.spinning .gw-name { color: var(--v-mute); }
+.gw-slot.pending .gw-name { color: var(--v-paper); }
+.gw-slot.pending .gw-status { color: var(--v-paper); }
+.gw-slot.claimed .v-optno, .gw-slot.won .v-optno { background: var(--v-gold); color: var(--v-ink); }
+.gw-slot.claimed .gw-name, .gw-slot.won .gw-name { color: var(--v-gold); }
+.gw-slot.claimed .gw-status, .gw-slot.won .gw-status { color: var(--v-paper); }
 .gw-slot.no_show { opacity: 0.55; }
-.gw-slot.no_show .gw-name { text-decoration: line-through; text-decoration-thickness: 3px; }
-.gw-slot.no_show .gw-status { color: var(--hub-red); }
-@keyframes gw-pop { 0% { transform: scale(0.85); } 60% { transform: scale(1.06); } 100% { transform: scale(1); } }
+.gw-slot.no_show .gw-name { color: var(--v-mute); text-decoration: line-through; text-decoration-thickness: 3px; }
+.gw-slot.no_show .gw-status { color: var(--v-heat); }
