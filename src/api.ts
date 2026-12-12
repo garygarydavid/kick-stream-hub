@@ -369,6 +369,9 @@ export async function handleApi(req: Request, env: Env, path: string): Promise<R
     if (path === "/api/kick/resubscribe" && method === "POST") {
       const token = await getAccessToken(sb, env, true);
       if (!token) throw new HttpError(400, "Connect your Kick account first");
+      // Start fresh: Kick can keep listing a subscription that no longer delivers,
+      // so drop them all and sign up again.
+      await deleteSubscriptions(token).catch((e) => console.error("delete subscriptions failed:", (e as Error).message));
       return json({ subscriptions: await ensureSubscriptions(token) });
     }
 

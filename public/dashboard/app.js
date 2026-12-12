@@ -235,7 +235,7 @@ $("#kick-connect").addEventListener("click", async () => {
 $("#kick-resub").addEventListener("click", async () => {
   try {
     await api("/api/kick/resubscribe", { method: "POST" });
-    toast("Chat events checked");
+    toast("Chat events reset");
     loadHome();
   } catch (e) {
     toast(e.message, true);
