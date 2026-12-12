@@ -142,6 +142,8 @@ window.Hub = {
   /** Read every named field of a form into an object (checkboxes become true/false). */
   readForm: (form) => readForm(form),
   fillForm: (form, data) => fillForm(form, data),
+  /** Refresh the Home "Live now" panel right away. */
+  refreshLive: () => loadLive(),
 };
 
 // ---------- live now (home) ----------

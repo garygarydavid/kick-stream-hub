@@ -269,50 +269,103 @@
   }
 
   // ---------- Home "Live now" card ----------
+  // While no poll is open the card shows a quick-start form. It is drawn once and kept,
+  // so the 4-second refresh never wipes what you're typing.
+  const QUICK = { yesno: "Yes, No", one4: "1, 2, 3, 4", ab: "A, B" };
+  function quickForm() {
+    return `
+      <form class="poll-quick" autocomplete="off">
+        <input name="q" maxlength="200" placeholder="Ask chat something…" />
+        <input name="opts" maxlength="400" value="${QUICK.yesno}" placeholder="Options, separated by commas" />
+        <div class="row tight">
+          <button type="button" class="small ghost" data-poll="preset" data-preset="yesno">Yes / No</button>
+          <button type="button" class="small ghost" data-poll="preset" data-preset="one4">1 to 4</button>
+          <button type="button" class="small ghost" data-poll="preset" data-preset="ab">A / B</button>
+          <select name="timer">${TIMERS.map(([v, t]) => `<option value="${v}"${v === 120 ? " selected" : ""}>${t}</option>`).join("")}</select>
+        </div>
+        <div class="row">
+          <button type="submit" class="small" data-poll="start">Start poll</button>
+          <button type="button" class="small ghost" data-poll="tab">More options</button>
+        </div>
+      </form>`;
+  }
+
   function live(card, state) {
     clearInterval(liveClock);
-    if (!state) {
-      card.innerHTML = "";
-      return;
-    }
-    const ended = state.status !== "open";
-    card.innerHTML = `
-      <h2>Poll${ended ? " (ended)" : ""}</h2>
-      <p><b>${H.esc(state.question)}</b></p>
-      ${bars(state, 3)}
-      <p>${ended ? "Final result" : countdownHtml(state)} · <b>${H.fmt(state.total)}</b> vote${state.total === 1 ? "" : "s"}</p>
-      <div class="row">
-        ${ended ? "" : `<button class="small" data-poll="end">End poll</button>`}
-        <button class="small ghost" data-poll="tab">Open Polls</button>
-      </div>
-      <style>
-        .live-card .poll-row { margin: .4rem 0; }
-        .live-card .poll-row-head { display: flex; justify-content: space-between; gap: .75rem; }
-        .live-card .poll-row-head span:last-child { color: var(--muted); white-space: nowrap; }
-        .live-card .poll-row.lead .poll-row-head span:first-child { color: var(--accent); font-weight: 700; }
-        .live-card .poll-bar { height: 8px; background: var(--bg); border: 1px solid var(--line); border-radius: 999px; overflow: hidden; margin-top: .2rem; }
-        .live-card .poll-bar div { height: 100%; background: var(--accent); }
-      </style>`;
     if (!card.dataset.pollBound) {
       card.dataset.pollBound = "1";
       card.addEventListener("click", async (e) => {
-        const what = e.target.dataset.poll;
+        const t = e.target.closest("[data-poll]");
+        const what = t && t.dataset.poll;
+        if (!what) return;
         if (what === "tab") return H.showTab("polls");
+        if (what === "preset") {
+          card.querySelector('.poll-quick [name="opts"]').value = QUICK[t.dataset.preset];
+          return;
+        }
         if (what === "end") {
-          e.target.disabled = true;
+          t.disabled = true;
           try {
             await H.api("/api/f/polls/end", { method: "POST", body: "{}" });
             H.toast("Poll ended. The result is in chat.");
           } catch (err) {
             H.toast(err.message, true);
+            t.disabled = false;
           }
         }
       });
+      card.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const f = e.target;
+        const question = f.q.value.trim();
+        const options = f.opts.value.split(",").map((o) => o.trim()).filter(Boolean).slice(0, MAX);
+        if (!question) return H.toast("Type a question first", true);
+        if (options.length < 2) return H.toast("Add at least 2 options, separated by commas", true);
+        const btn = f.querySelector('[type="submit"]');
+        btn.disabled = true;
+        try {
+          await H.api("/api/f/polls/start", {
+            method: "POST",
+            body: JSON.stringify({ question, options, duration_seconds: Number(f.timer.value) || null }),
+          });
+          H.toast("Poll started and posted in chat");
+          f.q.value = "";
+          card.dataset.mode = ""; // redraw as the running poll on the next refresh
+          H.refreshLive && H.refreshLive();
+        } catch (err) {
+          H.toast(err.message, true);
+        } finally {
+          btn.disabled = false;
+        }
+      });
     }
-    if (!ended && state.ends_at) {
-      updateClocks(card);
-      liveClock = setInterval(() => (card.offsetParent ? updateClocks(card) : clearInterval(liveClock)), 1000);
+
+    const open = state && state.status === "open";
+    if (open) {
+      card.dataset.mode = "open";
+      card.innerHTML = `
+        <h2>Poll</h2>
+        <p><b>${H.esc(state.question)}</b></p>
+        ${bars(state, 3)}
+        <p>${countdownHtml(state)} · <b>${H.fmt(state.total)}</b> vote${state.total === 1 ? "" : "s"}</p>
+        <div class="row">
+          <button class="small" data-poll="end">End poll</button>
+          <button class="small ghost" data-poll="tab">Open Polls</button>
+        </div>`;
+      if (state.ends_at) {
+        updateClocks(card);
+        liveClock = setInterval(() => (card.offsetParent ? updateClocks(card) : clearInterval(liveClock)), 1000);
+      }
+      return;
     }
+
+    if (card.dataset.mode !== "idle") {
+      card.dataset.mode = "idle";
+      card.innerHTML = `<h2>Poll</h2><div class="poll-last"></div>${quickForm()}`;
+    }
+    card.querySelector(".poll-last").innerHTML = state
+      ? `<p class="muted">Last poll: <b>${H.esc(state.question)}</b> · ${H.fmt(state.total)} vote${state.total === 1 ? "" : "s"}</p>${bars(state, 3)}`
+      : "";
   }
 
   H.registerTab({ id: "polls", title: "Polls", init, show, hide, live });

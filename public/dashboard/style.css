@@ -53,3 +53,12 @@ td input.inline { width: 90px; margin: 0; padding: .3rem .4rem; }
 .section-title { margin: 0 0 .75rem; font-size: .9rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
 .live-grid { margin-bottom: 1.5rem; }
 .live-card h2 { color: var(--accent); }
+/* Home poll card */
+.live-card .poll-row { margin: .4rem 0; }
+.live-card .poll-row-head { display: flex; justify-content: space-between; gap: .75rem; }
+.live-card .poll-row-head span:last-child { color: var(--muted); white-space: nowrap; }
+.live-card .poll-row.lead .poll-row-head span:first-child { color: var(--accent); font-weight: 700; }
+.live-card .poll-bar { height: 8px; background: var(--bg); border: 1px solid var(--line); border-radius: 999px; overflow: hidden; margin-top: .2rem; }
+.live-card .poll-bar div { height: 100%; background: var(--accent); }
+.live-card .poll-quick { display: grid; gap: .5rem; }
+.live-card .poll-quick input { width: 100%; }

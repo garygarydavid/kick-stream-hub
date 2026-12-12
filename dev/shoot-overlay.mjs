@@ -1,0 +1,65 @@
+// Screenshot the OBS overlay with fake data, no server needed.
+// Usage: node dev/shoot-overlay.mjs [fixtureName ...]   (default: every file in dev/fixtures/overlay)
+// A fixture is JSON: { "features": { "<widget>": <state> }, "tts": { "username", "voice", "text" } | null, "wait": ms }
+// Pictures go to /tmp/shots/overlay-<fixture>.png at 1920x1080 over a fake busy game background.
+import { createRequire } from "node:module";
+import fs from "node:fs";
+import path from "node:path";
+const require = createRequire(import.meta.url);
+let pw;
+try { pw = require("playwright"); } catch { pw = require("/opt/node22/lib/node_modules/playwright"); }
+
+const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
+const PUB = path.join(ROOT, "public");
+const FIX = path.join(ROOT, "dev/fixtures/overlay");
+const OUT = "/tmp/shots";
+fs.mkdirSync(OUT, { recursive: true });
+const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".png": "image/png", ".svg": "image/svg+xml" };
+
+const names = process.argv.slice(2).length ? process.argv.slice(2) : fs.readdirSync(FIX).filter((f) => f.endsWith(".json")).map((f) => f.slice(0, -5));
+const browser = await pw.chromium.launch();
+let failed = 0;
+for (const name of names) {
+  const fx = JSON.parse(fs.readFileSync(path.join(FIX, `${name}.json`), "utf8"));
+  const page = await browser.newPage({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 });
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(String(e)));
+  page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+  await page.route("**/*", async (route) => {
+    const u = new URL(route.request().url());
+    if (u.hostname.includes("jsdelivr")) {
+      return route.fulfill({ contentType: "text/javascript", body: "window.supabase={createClient:()=>({channel:()=>{const c={on:()=>c,subscribe:()=>c};return c;}})};" });
+    }
+    if (u.hostname !== "hub.localhost") return route.abort();
+    if (u.pathname === "/api/overlay/config") return route.fulfill({ json: { volume: 80, supabaseUrl: "x", supabaseKey: "x", channel: "c" } });
+    if (u.pathname === "/api/overlay/state") return route.fulfill({ json: { features: fx.features || {} } });
+    if (u.pathname === "/api/overlay/next") return route.fulfill({ json: { item: null, volume: 80 } });
+    if (u.pathname.startsWith("/api/")) return route.fulfill({ json: {} });
+    const file = path.join(PUB, u.pathname.endsWith("/") ? u.pathname + "index.html" : u.pathname);
+    if (!file.startsWith(PUB) || !fs.existsSync(file)) return route.fulfill({ status: 404, body: "" });
+    return route.fulfill({ contentType: TYPES[path.extname(file)] || "application/octet-stream", body: fs.readFileSync(file) });
+  });
+  await page.goto("http://hub.localhost/overlay/?key=test");
+  // Fake gameplay behind the transparent overlay, so we can judge readability.
+  await page.addStyleTag({ content: `html{background:
+    radial-gradient(circle at 20% 30%, #3a7bd5 0, transparent 35%),
+    radial-gradient(circle at 80% 70%, #f5d020 0, transparent 30%),
+    radial-gradient(circle at 60% 20%, #e8e8e8 0, transparent 25%),
+    linear-gradient(135deg, #2d5016, #6b8e23 40%, #87ceeb 70%, #4a4a4a) !important;}` });
+  if (fx.tts) {
+    await page.evaluate((t) => {
+      document.getElementById("tts-user").textContent = t.username;
+      document.getElementById("tts-voice").textContent = t.voice;
+      document.getElementById("tts-text").textContent = t.text;
+      document.getElementById("tts").classList.add("show");
+    }, fx.tts);
+  }
+  await page.waitForTimeout(fx.wait ?? 1200);
+  const file = path.join(OUT, `overlay-${name}.png`);
+  await page.screenshot({ path: file });
+  console.log(`${errors.length ? "ERRORS" : "ok    "} ${file}${errors.length ? "\n   " + errors.join("\n   ") : ""}`);
+  if (errors.length) failed++;
+  await page.close();
+}
+await browser.close();
+process.exit(failed ? 1 : 0);
