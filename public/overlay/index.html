@@ -21,19 +21,26 @@
   <div id="zone-right" class="zone zone-right"></div>
   <div id="zone-center" class="zone zone-center"></div>
   <div id="zone-top" class="zone zone-top"></div>
-  <div id="tts" class="tts hub-panel" aria-live="polite">
-    <div class="tts-badge" aria-hidden="true"><span class="tts-eq"><i></i><i></i><i></i><i></i><i></i></span></div>
-    <div class="tts-head"><span id="tts-user"></span><span id="tts-voice" class="voice"></span><span class="hub-tag ghost">TTS</span></div>
-    <div id="tts-text" class="tts-text"></div>
+  <div id="tts" class="tts v-panel v-rule-left" aria-live="polite">
+    <header class="v-head">
+      <b class="v-tab">TTS<span class="tts-meter" aria-hidden="true"><i></i><i></i><i></i><i></i></span></b>
+      <span class="v-meta tts-voice">Voice&nbsp;&nbsp;<b id="tts-voice"></b></span>
+    </header>
+    <div class="tts-body">
+      <div id="tts-user" class="tts-user"></div>
+      <div id="tts-text" class="tts-text"></div>
+    </div>
   </div>
   <div id="status" class="status"></div>
   <div id="unlock" class="unlock">
-    <div class="unlock-card hub-panel">
-      <div class="unlock-icon" aria-hidden="true">🔊</div>
-      <div class="unlock-title">Click anywhere to turn on TTS sound</div>
-      <div class="unlock-sub">Only needed in a normal browser, not in OBS</div>
-      <span class="hub-tag unlock-cta">Click to enable</span>
-    </div>
+    <section class="unlock-card v-panel v-rule-left v-enter">
+      <header class="v-head"><b class="v-tab">Sound</b><span class="v-meta">TTS · browser only</span></header>
+      <div class="unlock-body">
+        <div class="unlock-title">Click anywhere to turn on TTS sound</div>
+        <div class="unlock-sub">Only needed in a normal browser. OBS plays sound by itself.</div>
+      </div>
+      <footer class="v-foot"><span class="v-key">Click to enable</span></footer>
+    </section>
   </div>
   <audio id="audio" preload="auto"></audio>
   <script src="/overlay/overlay.js"></script>

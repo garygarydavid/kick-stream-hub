@@ -1,4 +1,5 @@
-// hype overlay widget: hype meter bar (top of screen) with level, flames, boost badge and level-up celebration.
+// hype overlay widget: hype meter bar (top of screen) with level, heat marks, boost and level-up celebration.
+// Look: v2 "Broadcast" (dev/DESIGN.md).
 // The server only pushes when the level or whole percent changes; between pushes this widget drains the bar
 // locally from decay_starts_at / decay_pct_per_sec. Uses window.HubOverlay.register (see overlay.js).
 (() => {
@@ -12,22 +13,25 @@
   let lastSession = null;
   let lastFill = null; // { level, width } last drawn, so a new push animates the bar from where it was
 
-  const LABELS = { 2: "DOUBLE POINTS", 3: "TRIPLE POINTS", 4: "QUADRUPLE POINTS" };
-  const boostLabel = (m) => LABELS[Number(m)] || `${Number(m)}x POINTS`;
+  let lastKey = null; // what the panel showed last (mode + id), so a refresh never replays the entrance
+  const boostLabel = (m) => `${Number(m)}x points`;
 
-  function flames(level, max, pct) {
-    if (level >= max) return "🔥🔥🔥";
-    if (pct >= 95) return "🔥🔥🔥";
-    if (pct >= 85) return "🔥🔥";
-    if (pct >= 70) return "🔥";
-    return "";
+  // Heat marks (■) as the meter nears the next level: 0-3.
+  function heat(level, max, pct) {
+    if (level >= max) return 3;
+    if (pct >= 95) return 3;
+    if (pct >= 85) return 2;
+    if (pct >= 70) return 1;
+    return 0;
   }
 
-  function hide(el) {
+  function hide(el, h) {
     clearInterval(anim);
     anim = null;
-    el.innerHTML = "";
-    el.classList.remove("visible");
+    hideTimer = h.wipeOut(el, () => {
+      el.innerHTML = "";
+      el.classList.remove("visible");
+    });
   }
 
   window.HubOverlay.register("hype", {
@@ -40,6 +44,7 @@
         // Idle: nothing on screen (the empty widget is hidden by hype.css).
         el.innerHTML = "";
         lastSession = null;
+        lastKey = null;
         return;
       }
       // Server clock offset, so countdowns and the drain match the server.
@@ -48,34 +53,57 @@
       const left = (iso) => Math.max(0, Math.round((new Date(iso).getTime() - now()) / 1000));
 
       if (state.mode === "boost") {
-        el.innerHTML = `<div class="hype-solo"><div class="hub-panel gold hype-solo-card">
-          <span class="hype-solo-bolt">⚡</span>
-          <span class="hype-solo-text"><span class="hype-solo-label">Boost active</span><span class="hype-boost">${h.esc(boostLabel(state.boost.multiplier))}</span></span>
-          <b class="hype-boost-clock hub-num">${h.clock(left(state.boost.until))}</b>
-        </div></div>`;
+        const key = `boost:${state.boost.until}`;
+        const freshBoost = key !== lastKey;
+        lastKey = key;
+        el.innerHTML = `<div class="hype-solo"><section class="v-panel v-rule-left gold hype-solo-card">
+          <header class="v-head">
+            <b class="v-tab">Boost</b>
+            <span class="v-meta">Active · <b class="hype-boost">${h.esc(boostLabel(state.boost.multiplier))}</b></span>
+            <span class="v-spacer"></span>
+            <span class="v-meta">Ends in</span><b class="v-clock hype-boost-clock">${h.clock(left(state.boost.until))}</b>
+          </header>
+        </section></div>`;
+        h.enter(el.querySelector(".v-panel"), freshBoost);
         const c = el.querySelector(".hype-boost-clock");
         anim = setInterval(() => {
           const s = left(state.boost.until);
           c.textContent = h.clock(s);
-          if (s <= 0) hide(el);
+          c.classList.toggle("urgent", s <= 10);
+          if (s <= 0) hide(el, h);
         }, 1000);
         return;
       }
 
       if (state.mode === "ended") {
         const since = (now() - new Date(state.ended_at).getTime()) / 1000;
+        const key = `ended:${state.session_id ?? state.ended_at}`;
+        const freshEnd = key !== lastKey;
+        lastKey = key;
         el.innerHTML = `
-          <div class="hub-panel purple hype-card hype-ended">
-            <div class="hype-over"><span class="hub-tag pink">Hype train over</span><span class="hype-over-title">Thanks chat! 💚</span></div>
-            <div class="hype-over-sub">Peak <b class="hub-num">level ${h.esc(state.peak_level)}</b>${state.points_paid > 0 ? ` <span class="hype-dot">·</span> <b class="hype-paid hub-num">${h.fmt(state.points_paid)}</b> points paid out` : ""}</div>
-          </div>`;
-        hideTimer = setTimeout(() => hide(el), Math.max(0, ENDED_SECONDS - since) * 1000);
+          <section class="v-panel v-rule-left mute hype-card hype-ended">
+            <header class="v-head">
+              <b class="v-tab">Hype train</b>
+              <span class="v-meta">Over</span>
+              <span class="v-spacer"></span>
+              <span class="v-clock hype-final">Final</span>
+            </header>
+            <div class="v-body hype-over v-stagger" style="--i:0">
+              <span class="v-meta">Peak</span><b class="v-big hype-over-lv">Level ${h.esc(state.peak_level)}</b>
+              ${state.points_paid > 0 ? `<span class="v-spacer"></span><b class="v-big hype-paid">${h.fmt(state.points_paid)}</b><span class="v-meta">points paid out</span>` : ""}
+            </div>
+          </section>`;
+        h.enter(el.querySelector(".v-panel"), freshEnd);
+        hideTimer = setTimeout(() => hide(el, h), Math.max(0, ENDED_SECONDS - since) * 1000);
         return;
       }
 
       // ---------- meter ----------
       const fresh = state.session_id !== lastSession;
       lastSession = state.session_id;
+      const meterKey = `meter:${state.session_id}`;
+      const freshPanel = meterKey !== lastKey;
+      lastKey = meterKey;
       const max = state.max_level || 5;
       const lu = state.levelup;
       if (lu) {
@@ -90,8 +118,8 @@
           celebration = {
             key,
             until: now() + CELEBRATE_MS, // server time, like everything else here
-            html: `<div class="hype-cele-title">${lu.level >= max ? "MAX HYPE!" : `LEVEL ${h.esc(lu.level)}!`}</div>
-                   ${bits.length ? `<div class="hype-cele-sub">${bits.map(h.esc).join(" · ")}</div>` : ""}`,
+            html: `<span class="v-meta">Level up</span><b class="hype-cele-title v-display">Level ${h.esc(lu.level)}${lu.level >= max ? " · Max" : ""}</b>
+                   ${bits.length ? `<span class="hype-cele-sub v-meta">${bits.map(h.esc).join(" · ")}</span>` : ""}`,
           };
         }
       }
@@ -101,23 +129,29 @@
       let pips = "";
       for (let i = 1; i <= max; i++) pips += `<i class="hype-pip" data-lv="${i}"></i>`;
       el.innerHTML = `
-        <div class="hub-panel purple hype-card${fresh ? "" : " hype-still"}">
-          <div class="hype-lvl"><span class="hype-lvl-label">Level</span><b class="hype-lvl-n hub-num"></b><span class="hype-pips">${pips}</span></div>
-          <div class="hype-main">
-            <div class="hype-head">
-              <span class="hub-tag pink hype-tag">Hype train</span>
-              <span class="hype-spacer"></span>
-              ${state.boost ? `<span class="hype-boost">${h.esc(boostLabel(state.boost.multiplier))} <b class="hype-boost-clock hub-num"></b></span>` : ""}
-              ${state.max_ends_at ? `<span class="ov-timer hype-time">⏱ <b class="hype-time-n hub-num"></b></span>` : ""}
+        <section class="v-panel v-rule-left heat hype-card">
+          <header class="v-head">
+            <b class="v-tab">Hype train</b>
+            <span class="v-meta">Level <b class="hype-lvl-meta"></b> / ${max}</span>
+            <span class="v-spacer"></span>
+            ${state.boost ? `<span class="v-meta hype-boost"><b>${h.esc(boostLabel(state.boost.multiplier))}</b> <b class="hype-boost-clock"></b></span>` : ""}
+            ${state.max_ends_at ? `<span class="v-meta">Ends in</span><b class="v-clock hype-time hype-time-n"></b>` : ""}
+          </header>
+          <div class="v-body hype-main">
+            <div class="hype-lvl v-stagger" style="--i:0"><span class="v-meta hype-lvl-label">Level</span><b class="hype-lvl-n v-big"></b></div>
+            <div class="hype-track v-stagger" style="--i:1">
+              <div class="hype-bar"><div class="hype-fill"></div></div>
+              <div class="hype-bar-label"><span class="hype-pips">${pips}</span><span class="hype-flames"></span><span class="v-spacer"></span><span class="v-meta hype-pct"></span></div>
             </div>
-            <div class="hype-bar"><div class="hype-fill"></div><div class="hype-bar-label"><span class="hype-flames"></span><span class="hype-pct hub-num"></span></div></div>
           </div>
-          ${showCele ? `<div class="hype-cele${celebration.shown ? " hype-cele-still" : ""}" style="--cele-out:${Math.max(0, Math.round(celeLeft) - 500)}ms">${celebration.html}</div>` : ""}
-        </div>`;
+          ${showCele ? `<div class="hype-cele v-paper-block${celebration.shown ? " hype-cele-still" : ""}" style="--cele-out:${Math.max(0, Math.round(celeLeft) - 300)}ms">${celebration.html}</div>` : ""}
+        </section>`;
+      h.enter(el.querySelector(".v-panel"), freshPanel);
       if (showCele) celebration.shown = true;
 
       const card = el.querySelector(".hype-card");
       const lvlEl = el.querySelector(".hype-lvl-n");
+      const lvlMeta = el.querySelector(".hype-lvl-meta");
       const flamesEl = el.querySelector(".hype-flames");
       const fill = el.querySelector(".hype-fill");
       const pctEl = el.querySelector(".hype-pct");
@@ -146,7 +180,8 @@
         pct = Math.max(0, pct);
         const atMax = state.level >= max && drained === 0;
         const shownLevel = atMax ? max : level;
-        lvlEl.textContent = atMax ? "MAX" : String(shownLevel);
+        lvlEl.textContent = String(shownLevel);
+        lvlMeta.textContent = String(shownLevel);
         const width = atMax ? 100 : pct;
         if (from) {
           // Start from the old width (0 after a level up, full after a level down), then transition.
@@ -154,9 +189,9 @@
           fill.style.width = `${start}%`;
           void fill.offsetWidth;
           if (shownLevel !== from.level) {
-            lvlBox.classList.remove("hype-bump");
+            lvlBox.classList.remove("v-flash");
             void lvlBox.offsetWidth;
-            lvlBox.classList.add("hype-bump");
+            lvlBox.classList.add("v-flash");
           }
           from = null;
         } else if (firstStep && fresh) {
@@ -170,10 +205,11 @@
           p.classList.toggle("next", !atMax && i + 1 === shownLevel + 1);
         });
         if (timeEl) timeEl.textContent = h.clock(left(state.max_ends_at));
-        pctEl.textContent = atMax ? "MAX HYPE!" : `${Math.floor(pct)}% to level ${shownLevel + 1}`;
-        const f = flames(shownLevel, max, atMax ? 100 : pct);
-        flamesEl.textContent = f;
-        card.classList.toggle("hype-hot", f.length > 0);
+        pctEl.textContent = atMax ? "Max level" : `${Math.floor(pct)}% to level ${shownLevel + 1}`;
+        const f = heat(shownLevel, max, atMax ? 100 : pct);
+        const marks = "■".repeat(f);
+        if (flamesEl.textContent !== marks) flamesEl.textContent = marks;
+        card.classList.toggle("hype-hot", f > 0);
         card.classList.toggle("hype-max", atMax);
         if (boostClock && state.boost) {
           const s = left(state.boost.until);

@@ -1,37 +1,32 @@
-/* games overlay widget (left zone, 520px). Header/foot pieces (.ov-*) live in overlay.css. */
+/* games overlay widget (left zone, 520px). v2 "Broadcast": building blocks (.v-*) live in /shared/theme.css. */
 .widget-games { display: none; }
-.widget-games.visible { display: flex; flex-direction: column; gap: 14px; }
-.games-card.games-still { animation: none; }
-.games-prize { flex: none; padding: 3px 12px; border-radius: 999px; background: rgba(255, 200, 61, 0.15);
-  color: var(--hub-gold); font-size: 21px; font-weight: 900; white-space: nowrap; }
+.widget-games.visible { display: flex; flex-direction: column; gap: 16px; }
+.games-prize { color: var(--v-paper); }
 
 /* Open round */
-.games-prompt { font-size: 30px; font-weight: 800; line-height: 1.25; overflow-wrap: anywhere; }
-.games-prompt.games-word { margin: 4px 0; padding: 14px 10px; border-radius: 14px; background: rgba(255, 255, 255, 0.06);
-  text-align: center; font-size: 46px; font-weight: 900; letter-spacing: 0.14em; text-transform: uppercase; }
-.games-blue .games-prompt.games-word { color: var(--hub-blue); }
-.games-purple .games-prompt.games-word { color: #b79cff; }
-.games-pink .games-prompt.games-word { color: var(--hub-pink); }
-.games-timer { display: flex; align-items: center; gap: 14px; margin-top: 16px; }
-.games-bar { flex: 1; height: 12px; }
+.games-prompt { overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
+.games-prompt.games-word { padding: 16px 0; font-size: var(--v-fs-d1); line-height: 1.05; letter-spacing: 0.14em; color: var(--v-paper); }
+.games-bar { margin-top: 16px; }
 .games-bar > i { transition: width 0.3s linear; }
-.games-clock { min-width: 82px; justify-content: center; }
-.games-hint { justify-content: flex-start; }
+.games-round .v-body { padding-bottom: 16px; }
 
 /* Result */
-.games-winner { font-size: 32px; font-weight: 900; line-height: 1.15; overflow-wrap: anywhere; }
-.games-win .games-winner { background: var(--hub-grad-gold); -webkit-background-clip: text; background-clip: text; color: transparent;
-  animation: hub-bump 0.7s var(--hub-pop) 0.2s both; }
-.games-answer-line { margin-top: 8px; font-size: 22px; font-weight: 600; color: var(--hub-muted); overflow-wrap: anywhere; }
-.games-answer { color: var(--hub-text); font-weight: 800; }
-.games-was { font-size: 21px; font-weight: 600; }
-.games-timeout .games-winner { font-size: 34px; }
+.games-winner-line {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 16px;
+  min-height: 64px; padding: 12px var(--v-pad);
+}
+.games-winner { font-size: var(--v-fs-title); line-height: 1.05; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.games-answer-line { min-width: 0; }
+.games-answer { min-width: 0; font-family: var(--v-text); font-size: var(--v-fs-sm); font-weight: 650; color: var(--v-paper);
+  overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.games-timeout .games-was { display: block; }
+.games-timeout .games-answer { margin-top: 8px; font-family: var(--v-display); font-size: var(--v-fs-title); color: var(--v-paper); }
 
-/* Big win / duel cards */
-.games-event { padding: 16px 22px; }
-.games-event .ov-head { margin-bottom: 6px; }
-.games-event-line { font-size: 23px; font-weight: 600; overflow-wrap: anywhere; }
-.games-event-line b { font-weight: 900; }
-.games-event-amount { margin-top: 2px; font-size: 34px; font-weight: 900; }
-.games-bigwin .games-event-amount { background: var(--hub-grad-gold); -webkit-background-clip: text; background-clip: text; color: transparent; }
-.games-duel .games-event-amount { color: var(--hub-pink); }
+/* Big win / duel */
+.games-event-body { display: flex; align-items: baseline; gap: 16px; padding-bottom: var(--v-pad); }
+.games-event-line { flex: 1; min-width: 0; font-size: var(--v-fs-sm); line-height: 1.25; color: var(--v-paper); overflow-wrap: anywhere; }
+.games-event-line b { font-weight: 650; }
+.games-event-amount { flex: none; font-size: var(--v-fs-title); color: var(--v-paper); }
+.games-event-amount .v-meta { margin-left: 8px; }
+.games-bigwin .games-event-amount { color: var(--v-gold); }
+.games-duel .games-event-amount { color: var(--v-heat); }

@@ -1,11 +1,14 @@
 // Predictions overlay widget: question, live pools per outcome, countdown, then the result for ~20 s.
+// Look: v2 "Broadcast" (dev/DESIGN.md), same structure as polls.
 (function () {
   const RESULT_MS = 20000;
-  // Side colors (theme: blue = A, pink = B). Gold is kept for the winner.
-  const COLORS = ["#38bdf8", "#ff3d8b", "#53fc18", "#8b5cf6", "#22e6b0", "#e09a5b"];
+  // Outcome colors (brief): A = signal, B = heat, then paper, mute, gold, cool.
+  const COLORS = ["var(--v-side-a)", "var(--v-side-b)", "var(--v-paper)", "var(--v-mute)", "var(--v-gold)", "var(--v-cool)"];
   let countdown = null;
   let hideTimer = null;
   let lastKey = null;
+  let lastId = null;
+  const pad2 = (n) => String(n ?? "").padStart(2, "0");
 
   function clearTimers() {
     clearInterval(countdown);
@@ -19,81 +22,99 @@
     if (!s) {
       el.innerHTML = "";
       lastKey = null;
+      lastId = null;
       return;
     }
-    // Only animate the card in when a prediction (or a new status) first appears, not on every bet.
+    // Only animate the panel in when a prediction first appears; a new status brings in only the result.
     const key = `${s.id}:${s.status}`;
     const fresh = key !== lastKey;
+    const newPred = s.id !== lastId;
     lastKey = key;
+    lastId = s.id;
     const done = s.status === "resolved" || s.status === "cancelled";
     const winner = s.status === "resolved" ? s.winner : null;
+    const outcomes = s.outcomes || [];
 
-    const rows = s.outcomes
+    const rows = outcomes
       .map((o, i) => {
         const color = COLORS[i % COLORS.length];
-        const cls = winner == null ? "" : o.n === winner ? " win" : " lose";
-        return `<div class="pred-row${cls}" style="--c:${color}">
-          <div class="pred-line">
-            <span class="pred-num">${o.n}</span>
-            <span class="pred-title">${h.esc(o.title)}</span>
-            <span class="pred-pct hub-num">${o.pct}%</span>
-          </div>
-          <div class="hub-bar pred-bar"><i style="width:${Math.max(o.pct, o.total ? 2 : 0)}%"></i></div>
-          <div class="pred-meta hub-num"><span><b>${h.fmt(o.total)}</b> pts</span><span>${h.fmt(o.bettors)} ${o.bettors === 1 ? "person" : "people"}</span><span class="pred-ratio">${h.esc(o.ratio)}</span></div>
-        </div>`;
+        const won = winner != null && o.n === winner;
+        const cls = winner == null ? (s.status === "cancelled" ? " lose" : "") : won ? " win" : " lose";
+        return `<li class="v-row pred-row${cls}" style="--i:${i + 1};--c:${won ? "var(--v-gold)" : color}">
+          <span class="v-optno${won ? " win" : ""}">${o.n}</span>
+          <span class="pred-title">${h.esc(o.title)}</span>
+          <span class="pred-ratio v-num">${h.esc(o.ratio)}</span>
+          <b class="pred-pct v-big">${o.pct}%</b>
+          <div class="v-bar pred-bar"><i style="width:${Math.max(o.pct, o.total ? 2 : 0)}%"></i></div>
+          <div class="pred-meta v-meta"><b>${h.fmt(o.total)}</b> pts · ${h.fmt(o.bettors)} ${o.bettors === 1 ? "person" : "people"}</div>
+        </li>`;
       })
       .join("");
 
-    let tag;
-    let side = "";
+    let tab = "Predict";
+    let tone = "";
+    let right = "";
     let foot = "";
-    let tone = "purple";
-    const w = s.outcomes.find((o) => o.n === winner);
-    const wName = w ? `${w.n}) ${h.esc(w.title)}` : "";
+    const n = outcomes.length;
+    const w = outcomes.find((o) => o.n === winner);
+    const pool = `<b class="v-big pred-pool">${h.fmt(s.total)}</b><span class="v-meta">pts</span>`;
     if (s.status === "open") {
-      tag = `<span class="hub-tag purple">Prediction</span><span class="hub-dot"></span>`;
-      side = `<span class="ov-timer pred-clock">${h.clock(h.secondsLeft(s.ends_at))}</span>`;
-      foot = `<div class="ov-foot pred-foot"><span>Bet: <b class="ov-cmd">!bet &lt;number&gt; &lt;points&gt;</b></span>
-        <span class="hub-muted hub-num"><b class="pred-pool">${h.fmt(s.total)}</b> pts</span></div>`;
+      right = `<span class="v-meta">Closes in</span><span class="v-clock pred-clock">${h.clock(h.secondsLeft(s.ends_at))}</span>`;
+      foot = `<footer class="v-foot v-stagger pred-foot" style="--i:${n + 1}">
+        <b class="v-key">!bet &lt;no&gt; &lt;pts&gt;</b><span class="v-spacer"></span>${pool}</footer>`;
     } else if (s.status === "locked") {
-      tag = `<span class="hub-tag purple">Prediction</span><span class="hub-tag red pred-locked">🔒 Locked</span>`;
-      foot = `<div class="ov-foot pred-foot"><span>Bets are locked. Waiting for the result…</span>
-        <span class="hub-muted hub-num"><b class="pred-pool">${h.fmt(s.total)}</b> pts in the pool</span></div>`;
+      right = `<span class="v-clock pred-locked">Locked</span>`;
+      foot = `<footer class="v-foot v-stagger pred-foot" style="--i:${n + 1}">
+        <span class="v-meta">Awaiting result</span><span class="v-spacer"></span>${pool}</footer>`;
     } else if (s.status === "cancelled") {
-      tone = "muted";
-      tag = `<span class="hub-tag ghost">Prediction cancelled</span>`;
-      foot = `<div class="ov-foot pred-foot"><span>Cancelled · everyone got their points back</span></div>`;
+      tone = "mute";
+      right = `<span class="v-clock pred-final">Void</span>`;
+      foot = `<footer class="v-foot v-stagger pred-foot" style="--i:${n + 1}">
+        <span class="v-meta">Cancelled</span><span class="v-spacer"></span><span class="v-meta">Points refunded</span></footer>`;
     } else {
       tone = "gold";
-      tag = `<span class="hub-tag gold">Prediction result</span>`;
+      tab = "Result";
+      right = `<span class="v-clock pred-final">Final</span>`;
       let sub;
       let top = "";
       if (s.refunded_all) {
-        sub = "Nobody picked it, so everyone got their points back.";
+        sub = `<span class="v-meta">No winning bets</span><span class="v-spacer"></span><span class="v-meta">Points refunded</span>`;
       } else if (!Number(s.total)) {
-        sub = "Nobody bet this time.";
+        sub = `<span class="v-meta">No bets placed</span>`;
       } else {
-        sub = `${h.fmt(s.winners)} ${s.winners === 1 ? "winner" : "winners"} share <b>${h.fmt(s.total)}</b> points`;
+        sub = `<b class="v-big pred-winners">${h.fmt(s.winners)}</b><span class="v-meta">${s.winners === 1 ? "winner" : "winners"} share</span>
+          <span class="v-spacer"></span>${pool}`;
         top = (s.top || [])
-          .map((t, i) => `<li><span class="pred-rank">${i + 1}</span><span class="pred-who">${h.esc(t.username)}</span><b class="hub-num">+${h.fmt(t.profit)}</b></li>`)
+          .map((t, i) => `<li><span class="v-optno${i === 0 ? " win" : ""}">${i + 1}</span><span class="pred-who">${h.esc(t.username)}</span><b class="v-big pred-profit">+${h.fmt(t.profit)}</b></li>`)
           .join("");
       }
       foot = `<div class="pred-result">
-        <div class="ov-win pred-winner"><span class="ov-trophy">🏆</span><span>${wName} wins!</span></div>
-        <div class="pred-sub">${sub}</div>
+        <div class="v-paper-block pred-winner"><span class="v-meta">Winner</span><span class="pred-winner-name v-display">${w ? h.esc(w.title) : "None"}</span>${w ? `<b class="v-big pred-winner-no">${w.pct}%</b>` : ""}</div>
+        <div class="v-foot pred-sub">${sub}</div>
         ${top ? `<ol class="pred-top">${top}</ol>` : ""}</div>`;
     }
 
     // Remember old bar widths and numbers so a new bet animates instead of jumping.
     const prevBars = fresh ? [] : Array.from(el.querySelectorAll(".pred-bar > i")).map((b) => b.style.width);
     const prevPct = fresh ? [] : Array.from(el.querySelectorAll(".pred-pct")).map((b) => b.textContent);
+    const prevPool = fresh ? null : el.querySelector(".pred-pool")?.textContent;
 
-    el.innerHTML = `<div class="hub-card ${tone} pred-card${done ? " pred-done" : ""}${fresh ? "" : " pred-still"}">
-      <div class="ov-head">${tag}<span class="ov-spacer"></span>${side}</div>
-      <h3 class="ov-title">${h.esc(s.question)}</h3>
-      <div class="pred-rows">${rows}</div>
+    el.innerHTML = `<section class="v-panel v-rule-left pred-card${tone ? ` ${tone}` : ""}${done ? " pred-done" : ""}">
+      <header class="v-head">
+        <b class="v-tab">${tab}</b>
+        <span class="v-meta">${pad2(s.id)}</span>
+        <span class="v-spacer"></span>
+        ${right}
+      </header>
+      <div class="v-body">
+        <h3 class="v-title pred-q v-stagger" style="--i:0">${h.esc(s.question)}</h3>
+        <ol class="pred-rows">${rows}</ol>
+      </div>
       ${foot}
-    </div>`;
+    </section>`;
+
+    h.enter(el.querySelector(".v-panel"), fresh && newPred);
+    h.enter(el.querySelector(".pred-result"), fresh && !newPred, "pred-result-in");
 
     if (!fresh) {
       el.querySelectorAll(".pred-bar > i").forEach((b, i) => {
@@ -106,8 +127,13 @@
         b.style.width = to;
       });
       el.querySelectorAll(".pred-pct").forEach((b, i) => {
-        if (prevPct[i] != null && prevPct[i] !== b.textContent) b.classList.add("ov-bump");
+        if (prevPct[i] == null || prevPct[i] === b.textContent) return;
+        h.countUp(b, outcomes[i].pct, { from: Number(prevPct[i].replace(/[^0-9]/g, "")), suffix: "%" });
+        b.classList.add("v-flash");
       });
+      const poolEl = el.querySelector(".pred-pool");
+      if (poolEl && prevPool != null && prevPool !== poolEl.textContent)
+        h.countUp(poolEl, Number(s.total) || 0, { from: Number(prevPool.replace(/[^0-9]/g, "")) });
     }
 
     if (s.status === "open") {
@@ -117,11 +143,11 @@
         const left = h.secondsLeft(s.ends_at);
         if (clockEl) {
           clockEl.textContent = h.clock(left);
-          clockEl.classList.toggle("hurry", left <= 10);
+          clockEl.classList.toggle("urgent", left <= 10);
         }
         if (left <= 0 && !fired) {
           fired = true;
-          if (clockEl) clockEl.textContent = "Locking…";
+          if (clockEl) clockEl.textContent = "Locking";
           clearInterval(countdown);
           h.tick();
         }
@@ -130,8 +156,10 @@
       const ended = s.ended_at ? new Date(s.ended_at).getTime() : h.now();
       const wait = Math.min(RESULT_MS, Math.max(0, ended + RESULT_MS - h.now()));
       hideTimer = setTimeout(() => {
-        el.classList.remove("visible");
-        el.innerHTML = "";
+        hideTimer = h.wipeOut(el, () => {
+          el.classList.remove("visible");
+          el.innerHTML = "";
+        });
       }, wait || 1000);
     }
   }

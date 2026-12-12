@@ -1,4 +1,5 @@
 // leaderboard overlay widget (right zone): a top-10 board shown on demand, plus rank-up cards (~8 s each, in turn).
+// Look: v2 "Broadcast" (dev/DESIGN.md).
 (function () {
   const CARD_MS = 8000;
   const FRESH_MS = 25000; // rank-ups older than this (server time) are not shown (server keeps them 25 s)
@@ -10,26 +11,30 @@
   let widgetEl = null;
   let h = null;
 
-  const PLACE_CLASS = ["gold", "silver", "bronze"];
-
   function boardHtml(b) {
     const rows = Array.isArray(b.rows) ? b.rows : [];
     const isMsgs = b.board === "messages";
     const list = rows.length
-      ? rows.map((r) => `
-        <li class="lb-row ${PLACE_CLASS[r.rank - 1] || ""}" style="animation-delay:${200 + (r.rank - 1) * 70}ms">
-          <span class="lb-place hub-num">${r.rank}</span>
-          <span class="lb-emoji">${h.esc(r.emoji || "")}</span>
+      ? rows.map((r, i) => `
+        <li class="v-row lb-row${r.rank === 1 ? " first" : ""}" style="--i:${i + 1}">
+          <span class="v-optno lb-place${r.rank === 1 ? " win" : r.rank <= 3 ? " lead" : ""}">${r.rank}</span>
           <span class="lb-name">${h.esc(r.username)}</span>
-          <span class="lb-val hub-num">${h.fmt(isMsgs ? r.messages : r.points)}<small>${isMsgs ? " msgs" : " pts"}</small></span>
+          <b class="lb-val v-big">${h.fmt(isMsgs ? r.messages : r.points)}</b><span class="v-meta lb-unit">${isMsgs ? "msgs" : "pts"}</span>
         </li>`).join("")
-      : `<li class="lb-empty"><span class="lb-empty-icon">🏁</span><b>Nobody yet</b><span class="hub-muted">Start chatting to claim #1!</span></li>`;
-    return `<div class="hub-card gold lb-board">
-      <div class="ov-head"><span class="hub-tag gold">🏆 Leaderboard</span><span class="ov-spacer"></span>${rows.length ? `<span class="hub-tag ghost">Top ${rows.length}</span>` : ""}</div>
-      <h3 class="ov-title lb-title">${h.esc(b.title || "Leaderboard")}</h3>
-      <ol class="lb-list">${list}</ol>
-      <div class="ov-foot lb-foot"><span>Type <b class="ov-cmd">!rank</b> to see yours</span></div>
-    </div>`;
+      : `<li class="v-row lb-empty" style="--i:1"><span class="v-meta">No entries yet</span></li>`;
+    return `<section class="v-panel v-rule-left gold lb-board">
+      <header class="v-head">
+        <b class="v-tab">Leaders</b>
+        <span class="v-meta">${rows.length ? `Top ${rows.length} · ` : ""}${isMsgs ? "Messages" : "Points"}</span>
+      </header>
+      <div class="v-body">
+        <h3 class="v-title lb-title v-stagger" style="--i:0">${h.esc(b.title || "Leaderboard")}</h3>
+        <ol class="lb-list">${list}</ol>
+      </div>
+      <footer class="v-foot lb-foot v-stagger" style="--i:${rows.length + 1}">
+        <span class="v-meta">Type</span><b class="v-key">!rank</b><span class="v-meta">for yours</span>
+      </footer>
+    </section>`;
   }
 
   function showNextCard() {
@@ -44,17 +49,17 @@
       if (!board || !board.innerHTML) widgetEl.classList.remove("visible");
       return;
     }
-    slot.innerHTML = `<div class="hub-card gold lb-rankup">
-      <div class="lb-rk-rays"></div>
-      <div class="lb-rk-emoji">${h.esc(cardNow.emoji || "🏆")}</div>
-      <div class="lb-rk-body">
-        <span class="hub-tag gold lb-rk-label">⬆ Rank up!</span>
-        <div class="lb-rk-name">${h.esc(cardNow.username)}</div>
-        <div class="lb-rk-tier">is now <b>${h.esc(cardNow.tier)}</b></div>
-      </div>
-    </div>`;
+    slot.innerHTML = `<section class="v-panel v-rule-left gold lb-rankup">
+      <header class="v-head"><b class="v-tab">Rank up</b><span class="v-meta">Chat rank</span></header>
+      <div class="v-body lb-rk-body"><div class="lb-rk-name v-display v-stagger" style="--i:0">${h.esc(cardNow.username)}</div></div>
+      <div class="v-paper-block lb-rk-tier v-stagger" style="--i:1"><span class="v-meta">Now</span><b class="v-display">${h.esc(cardNow.tier)}</b></div>
+    </section>`;
+    // Always a new card: play the full entrance (own class list, so the board's entrance memory is untouched).
+    slot.firstElementChild.classList.add("v-enter");
     widgetEl.classList.add("visible");
-    cardTimer = setTimeout(showNextCard, CARD_MS);
+    cardTimer = setTimeout(() => {
+      cardTimer = h.wipeOut(slot, showNextCard);
+    }, CARD_MS);
   }
 
   function render(el, s, helpers) {
@@ -73,13 +78,17 @@
       // Only redraw when something changed (the overlay re-renders every 20 s; don't replay the animation).
       const html = boardHtml(b);
       if (boardSlot._html !== html) {
+        const freshBoard = !boardSlot._html;
         boardSlot.innerHTML = html;
         boardSlot._html = html;
+        h.enter(boardSlot.querySelector(".v-panel"), freshBoard);
       }
       el._lbHide = setTimeout(() => {
-        boardSlot.innerHTML = "";
-        boardSlot._html = "";
-        if (!cardNow) el.classList.remove("visible");
+        el._lbHide = h.wipeOut(boardSlot, () => {
+          boardSlot.innerHTML = "";
+          boardSlot._html = "";
+          if (!cardNow) el.classList.remove("visible");
+        });
       }, left);
     } else {
       boardSlot.innerHTML = "";
