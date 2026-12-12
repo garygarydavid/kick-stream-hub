@@ -1,31 +1,180 @@
-html, body { margin: 0; background: transparent; overflow: hidden; width: 100vw; height: 100vh; font-family: "Segoe UI", system-ui, -apple-system, sans-serif; }
-.tts {
-  position: absolute; left: 50%; bottom: 80px; transform: translate(-50%, 40px); opacity: 0;
-  max-width: 900px; min-width: 360px; padding: 18px 26px; border-radius: 18px;
-  background: rgba(11, 14, 12, 0.88); color: #fff; border: 3px solid #53fc18;
-  box-shadow: 0 10px 40px rgba(0, 0, 0, .5); transition: opacity .35s ease, transform .35s ease;
+/* OBS overlay (1920x1080, transparent). Colors, font and building blocks come from /shared/theme.css. */
+html, body {
+  margin: 0;
+  background: transparent;
+  overflow: hidden;
+  width: 100vw;
+  height: 100vh;
+  font-family: var(--hub-font);
+  color: var(--hub-text);
+  -webkit-font-smoothing: antialiased;
 }
-.tts.show { opacity: 1; transform: translate(-50%, 0); }
-.tts-head { font-size: 26px; font-weight: 800; color: #53fc18; display: flex; gap: 12px; align-items: baseline; }
-.voice { font-size: 18px; font-weight: 600; color: #b5c4ba; }
-.voice::before { content: "as "; }
-.tts-text { margin-top: 6px; font-size: 30px; line-height: 1.3; font-weight: 600; word-wrap: break-word; }
-.status { position: absolute; top: 10px; left: 10px; color: #ff5a5a; font-size: 18px; background: rgba(0,0,0,.6); padding: 4px 8px; border-radius: 6px; display: none; }
-.unlock { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; flex-direction: column; text-align: center;
-  background: rgba(0,0,0,.75); color: #53fc18; font-size: 34px; font-weight: 800; cursor: pointer; }
-.unlock small { color: #ccc; font-size: 18px; font-weight: 500; margin-top: 8px; }
+*, *::before, *::after { box-sizing: border-box; }
 
-/* Stage 3 widget zones. Widgets stack inside a zone. */
+/* ---------- Shared card for widgets: <div class="hub-card"> looks exactly like .hub-panel ---------- */
+.hub-card {
+  position: relative;
+  padding: 20px 24px;
+  background: var(--hub-glass);
+  border-radius: var(--hub-radius);
+  box-shadow: var(--hub-shadow);
+  color: var(--hub-text);
+  font-family: var(--hub-font);
+  isolation: isolate;
+  animation: hub-enter 0.5s var(--hub-ease) both;
+}
+.hub-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  padding: 2px;
+  border-radius: inherit;
+  background: var(--hub-grad);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+  z-index: -1;
+}
+.hub-card.hot::before { background: var(--hub-grad-hot); }
+.hub-card.gold::before { background: var(--hub-grad-gold); }
+.hub-card.purple::before { background: linear-gradient(120deg, var(--hub-purple), var(--hub-pink)); }
+.hub-card.muted::before { background: linear-gradient(120deg, rgba(255, 255, 255, 0.28), rgba(255, 255, 255, 0.08)); }
+/* Winner / reward cards: gold border plus a warm glow. */
+.hub-card.gold { box-shadow: var(--hub-shadow), var(--hub-glow-gold); }
+.hub-card h3 { margin: 0 0 10px; font-size: 26px; font-weight: 800; line-height: 1.2; color: var(--hub-text); }
+.hub-muted { color: var(--hub-muted); }
+/* Legacy name some widgets still use for their entrance. */
+@keyframes hub-in { from { opacity: 0; transform: translateY(-16px); } to { opacity: 1; transform: none; } }
+
+/* ---------- Widget family pieces (polls, predictions, giveaways, games share these) ---------- */
+/* Header row: <div class="ov-head"><span class="hub-tag">POLL</span> ... <span class="ov-timer">1:20</span></div> */
+.ov-head { display: flex; align-items: center; gap: 10px; min-height: 32px; margin-bottom: 10px; }
+.ov-head .hub-tag { font-size: 16px; padding: 6px 13px; }
+.ov-head .ov-spacer { flex: 1; }
+.ov-title { margin: 0 0 14px; font-size: 28px; font-weight: 800; line-height: 1.2; letter-spacing: -0.005em;
+  overflow-wrap: anywhere; color: var(--hub-text); }
+.hub-card h3.ov-title { margin: 0 0 14px; font-size: 28px; }
+/* Countdown pill in the header */
+.ov-timer { display: inline-flex; align-items: center; gap: 6px; padding: 3px 12px; border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08); font-size: 24px; font-weight: 800; line-height: 1.2;
+  font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--hub-text); }
+.ov-timer:empty { display: none; }
+.ov-timer.hurry { background: var(--hub-red); color: #fff; animation: hub-bump 1s var(--hub-ease) infinite; }
+/* "How to join" line at the bottom */
+.ov-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 16px; padding-top: 14px;
+  border-top: 1px solid var(--hub-line-strong); font-size: 21px; font-weight: 600; line-height: 1.3; color: var(--hub-text); }
+.ov-foot .hub-muted { font-weight: 600; white-space: nowrap; }
+/* Chat command chip: <b class="ov-cmd">!join</b> */
+.ov-cmd { display: inline-block; padding: 1px 10px; margin: 0 2px; border-radius: 8px; background: var(--hub-green);
+  color: var(--hub-on-accent); font-weight: 800; white-space: nowrap; }
+/* Celebration banner: winner / result line */
+.ov-win { display: flex; align-items: center; gap: 12px; margin-top: 16px; padding: 12px 16px; border-radius: 14px;
+  background: linear-gradient(120deg, rgba(255, 200, 61, 0.2), rgba(255, 157, 46, 0.1)); box-shadow: inset 0 0 0 2px rgba(255, 200, 61, 0.55);
+  font-size: 24px; font-weight: 800; color: var(--hub-gold); overflow-wrap: anywhere; }
+.ov-win .ov-trophy { flex: none; font-size: 30px; line-height: 1; animation: hub-bump 0.7s var(--hub-pop) 0.3s both; }
+.ov-gold-text { background: var(--hub-grad-gold); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.ov-bump { animation: hub-bump 0.45s var(--hub-pop); }
+
+/* ---------- TTS card: the star of the show ---------- */
+.tts {
+  position: absolute;
+  left: 50%;
+  bottom: 72px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 22px;
+  align-items: start;
+  /* Max 780px keeps it in the middle lane between the 520px left/right widget columns. */
+  width: max-content;
+  min-width: 520px;
+  max-width: 780px;
+  z-index: 5;
+  background: rgba(10, 13, 19, 0.94);
+  padding: 22px 30px 24px 22px;
+  opacity: 0;
+  transform: translate(-50%, 70px) scale(0.92);
+  transition: opacity 0.3s ease, transform 0.35s var(--hub-ease);
+  box-shadow: var(--hub-shadow), var(--hub-glow-green);
+}
+.tts.show {
+  opacity: 1;
+  transform: translate(-50%, 0) scale(1);
+  transition: opacity 0.25s ease, transform 0.6s var(--hub-pop);
+}
+/* Talking badge with an equalizer */
+.tts-badge {
+  grid-row: 1 / span 2;
+  width: 74px;
+  height: 74px;
+  border-radius: 22px;
+  display: grid;
+  place-items: center;
+  background: var(--hub-grad);
+  box-shadow: var(--hub-glow-green);
+}
+.tts-eq { display: flex; align-items: center; gap: 5px; height: 38px; }
+.tts-eq i { display: block; width: 7px; height: 100%; border-radius: 4px; background: var(--hub-ink);
+  transform: scaleY(0.3); transform-origin: center; animation: tts-eq 0.9s ease-in-out infinite alternate; animation-play-state: paused; }
+.tts-eq i:nth-child(1) { animation-duration: 0.7s; }
+.tts-eq i:nth-child(2) { animation-duration: 0.5s; animation-delay: -0.2s; }
+.tts-eq i:nth-child(3) { animation-duration: 0.8s; animation-delay: -0.45s; }
+.tts-eq i:nth-child(4) { animation-duration: 0.55s; animation-delay: -0.1s; }
+.tts-eq i:nth-child(5) { animation-duration: 0.75s; animation-delay: -0.3s; }
+.tts.show .tts-eq i { animation-play-state: running; }
+@keyframes tts-eq { from { transform: scaleY(0.25); } to { transform: scaleY(1); } }
+
+.tts-head { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; min-width: 0; padding-top: 2px; }
+#tts-user { font-size: 32px; font-weight: 900; line-height: 1.15; color: var(--hub-green); overflow-wrap: anywhere; min-width: 0; }
+.voice {
+  display: inline-flex; align-items: center; padding: 4px 14px; border-radius: 999px;
+  background: var(--hub-purple); color: #fff; font-size: 20px; font-weight: 800; line-height: 1.2; white-space: nowrap;
+  box-shadow: var(--hub-glow-purple);
+}
+.voice::before { content: "as\00a0"; font-weight: 600; opacity: 0.85; }
+.voice:empty { display: none; }
+.tts-head .hub-tag { margin-left: auto; font-size: 15px; }
+.tts-text {
+  margin-top: 8px;
+  font-size: 34px;
+  line-height: 1.25;
+  font-weight: 600;
+  color: var(--hub-text);
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 6;
+  overflow: hidden;
+}
+/* Long messages get a smaller font so the whole thing still fits (class set in overlay.js). */
+.tts.tts-long .tts-text { font-size: 28px; -webkit-line-clamp: 8; }
+.tts.tts-xl .tts-text { font-size: 22px; -webkit-line-clamp: 12; }
+
+/* ---------- Status (errors) and sound unlock prompt ---------- */
+.status {
+  position: absolute; top: 14px; left: 14px; z-index: 20; display: none; max-width: 760px;
+  padding: 8px 16px; border-radius: var(--hub-radius-sm);
+  background: var(--hub-red); color: #fff; font-size: 20px; font-weight: 700; box-shadow: var(--hub-shadow);
+}
+.unlock {
+  position: fixed; inset: 0; display: none; align-items: center; justify-content: center; flex-direction: column;
+  background: radial-gradient(circle at 50% 45%, rgba(7, 9, 13, 0.7), rgba(7, 9, 13, 0.9));
+  cursor: pointer; z-index: 10;
+}
+.unlock-card { background: var(--hub-surface); display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 40px 56px; text-align: center;
+  animation: hub-enter 0.5s var(--hub-ease) both; }
+.unlock-icon { width: 92px; height: 92px; border-radius: 28px; display: grid; place-items: center; font-size: 48px;
+  background: var(--hub-grad); box-shadow: var(--hub-glow-green); animation: hub-bump 1.6s var(--hub-ease) infinite; }
+.unlock-title { font-size: 40px; font-weight: 900; line-height: 1.15; }
+.unlock-sub { font-size: 22px; font-weight: 600; color: var(--hub-muted); }
+.unlock-cta { margin-top: 6px; font-size: 18px; }
+
+/* ---------- Widget zones. Widgets stack inside a zone. ---------- */
+/* top/center are 760 wide so they never run into the 520-wide left/right columns. */
 .zone { position: absolute; display: flex; flex-direction: column; gap: 16px; }
 .zone-left { top: 40px; left: 40px; width: 520px; }
 .zone-right { top: 40px; right: 40px; width: 520px; align-items: stretch; }
-.zone-top { top: 16px; left: 50%; transform: translateX(-50%); width: 900px; align-items: center; }
-.zone-center { top: 140px; left: 50%; transform: translateX(-50%); width: 820px; align-items: center; }
+.zone-top { top: 16px; left: 50%; transform: translateX(-50%); width: 760px; align-items: center; }
+.zone-center { top: 140px; left: 50%; transform: translateX(-50%); width: 760px; align-items: center; }
 .widget { display: none; }
 .widget.visible { display: block; }
-/* Shared card look widgets can use: <div class="hub-card"> */
-.hub-card { background: rgba(11, 14, 12, 0.9); color: #fff; border: 3px solid #53fc18; border-radius: 18px;
-  padding: 18px 22px; box-shadow: 0 10px 40px rgba(0,0,0,.5); animation: hub-in .35s ease; }
-.hub-card h3 { margin: 0 0 10px; font-size: 26px; font-weight: 800; color: #53fc18; }
-.hub-muted { color: #b5c4ba; }
-@keyframes hub-in { from { opacity: 0; transform: translateY(-16px); } to { opacity: 1; transform: none; } }

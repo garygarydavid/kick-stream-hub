@@ -153,10 +153,13 @@ async function loadLive() {
     const live = await api("/api/live");
     const t = live.tts;
     $("#live-tts").innerHTML = `
-      <h2>TTS</h2>
-      <p>${!t.enabled ? '<span class="warn">TTS commands are off.</span>' : t.paused ? '<span class="warn">Paused</span>' : '<span class="ok">On</span>'}
-        · ${t.waiting} waiting</p>
-      <p>${t.playing ? `Playing: <b>${esc(t.playing.username)}</b> (${esc(t.playing.voice_name)}): ${esc(t.playing.text)}` : '<span class="muted">Nothing playing</span>'}</p>
+      <div class="live-head"><span class="hub-tag">TTS</span>
+        <span class="live-meta${t.enabled && !t.paused ? " on" : ""}">${!t.enabled ? '<span class="warn">Commands off</span>' : t.paused ? '<span class="warn">⏸ Paused</span>' : '<span class="ok">● On</span>'}
+        · <b class="hub-num">${fmt(t.waiting)}</b> waiting</span></div>
+      ${t.playing
+        ? `<div class="tts-now"><span class="tts-wave" aria-hidden="true"><i></i><i></i><i></i></span>
+            <div class="tts-text"><b>${esc(t.playing.username)}</b> <span class="muted">· ${esc(t.playing.voice_name)}</span><q>${esc(t.playing.text)}</q></div></div>`
+        : '<p class="live-sub">Nothing playing right now.</p>'}
       <div class="row">
         <button class="small" data-live="pause">${t.paused ? "Resume" : "Pause"}</button>
         <button class="small ghost" data-live="skip" ${t.playing ? "" : "disabled"}>Skip</button>
@@ -275,13 +278,13 @@ async function loadViewers() {
     const { viewers, total } = await api(`/api/viewers?${q}`);
     $("#viewers").innerHTML =
       viewers.map((v) => `<tr data-id="${v.kick_user_id}">
-        <td>${esc(v.username)}</td>
-        <td><b>${fmt(v.points)}</b></td>
-        <td>${fmt(v.message_count)}</td>
-        <td>${when(v.last_message_at)}</td>
-        <td class="row tight"><input type="number" class="delta" placeholder="+100 or -50" />
+        <td class="v-name"><b>${esc(v.username)}</b></td>
+        <td class="v-points"><b class="hub-num">${fmt(v.points)}</b> <span class="v-unit">pts</span></td>
+        <td class="v-meta" data-label="Messages">${fmt(v.message_count)}</td>
+        <td class="v-meta" data-label="Chatted">${when(v.last_message_at)}</td>
+        <td class="row tight v-adjust"><input type="number" class="delta" placeholder="+100 or -50" />
           <button class="small adjust">Apply</button></td>
-        <td><label class="check"><input type="checkbox" class="earn" ${v.is_blocked ? "" : "checked"} /> on</label></td>
+        <td class="v-earn"><label class="check"><input type="checkbox" class="earn" ${v.is_blocked ? "" : "checked"} /> on</label></td>
       </tr>`).join("") || `<tr><td colspan="6" class="muted">No viewers yet. They show up after they chat.</td></tr>`;
     $("#page-info").textContent = total ? `${page * PAGE + 1}–${Math.min(total, (page + 1) * PAGE)} of ${fmt(total)}` : "";
     $("#prev").disabled = page === 0;
@@ -396,9 +399,9 @@ async function loadTts(withSettings) {
       (playing ? `Playing: <b>${esc(playing.username)}</b> (${esc(playing.voice_name)})` : "Nothing playing.") +
       ` ${t.queue.filter((q) => q.status === "queued").length} waiting.`;
     $("#tts-queue").innerHTML =
-      t.queue.map((q, i) => `<tr><td>${i + 1}</td><td>${esc(q.username)}</td><td>${esc(q.voice_name)}</td>
-        <td class="msg">${esc(q.text)}</td><td><span class="pill ${q.status}">${q.status}</span></td>
-        <td><button class="small ghost skip-one" data-id="${q.id}">Skip</button></td></tr>`).join("") ||
+      t.queue.map((q, i) => `<tr><td class="q-n">${i + 1}</td><td class="q-user"><b>${esc(q.username)}</b></td><td class="q-voice">${esc(q.voice_name)}</td>
+        <td class="msg">${esc(q.text)}</td><td class="q-status"><span class="pill ${q.status}">${q.status}</span></td>
+        <td class="q-skip"><button class="small ghost skip-one" data-id="${q.id}">Skip</button></td></tr>`).join("") ||
       `<tr><td colspan="6" class="muted">Queue is empty.</td></tr>`;
     // Don't redraw the voices table while you're typing in it.
     if (!document.activeElement || !$("#tts-voices").contains(document.activeElement)) {

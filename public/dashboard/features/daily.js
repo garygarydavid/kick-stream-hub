@@ -14,7 +14,7 @@
     return `
       <div class="grid">
         <div class="card wide">
-          <h2>Daily claims 🔥</h2>
+          <h2>🔥 Daily claims</h2>
           <p class="muted">Viewers type <code>!daily</code> (or <code>!claim</code>) once per stream day for free points.
             Claiming on back-to-back days builds a streak that pays more. <code>!streak</code> shows their streak,
             <code>!shield</code> buys a shield that saves the streak if they miss one day.</p>
@@ -22,17 +22,17 @@
         </div>
 
         <div class="card">
-          <h2>Top current streaks</h2>
+          <h2>🔥 Top current streaks</h2>
           <div id="daily-top"><span class="muted">Loading…</span></div>
         </div>
 
         <div class="card">
-          <h2>Best streaks ever</h2>
+          <h2>🏆 Best streaks ever</h2>
           <div id="daily-board"><span class="muted">Loading…</span></div>
         </div>
 
         <div class="card">
-          <h2>Look up a viewer</h2>
+          <h2>🔎 Look up a viewer</h2>
           <p class="muted">See or fix someone's streak (e.g. if the bot was down on a stream day).</p>
           <form id="daily-lookup" class="row" autocomplete="off">
             <input name="name" placeholder="Viewer name" maxlength="50" required />
@@ -53,22 +53,22 @@
             </div>
             <p class="muted" id="daily-example"></p>
 
-            <p class="section-title" style="margin-top:1rem">Milestones (bonus + shout-out + stream card)</p>
+            <p class="section-title">Milestones (bonus + shout-out + stream card)</p>
             <div id="daily-milestones"></div>
             <div class="row"><button type="button" class="small ghost" id="daily-add-ms">+ Add milestone</button></div>
 
-            <p class="section-title" style="margin-top:1rem">Rules</p>
+            <p class="section-title">Rules</p>
             <label class="check"><input type="checkbox" name="live_only" /> Only allow claims while I'm live</label>
             <label class="check"><input type="checkbox" name="skip_empty_days" /> Days nobody claims (no stream) don't break streaks</label>
 
-            <p class="section-title" style="margin-top:1rem">Streak shields</p>
+            <p class="section-title">Streak shields</p>
             <label class="check"><input type="checkbox" name="shield_enabled" /> Viewers can buy shields with <code>!shield</code></label>
             <div class="grid tight-grid">
               <label>Shield price (points) <input name="shield_price" type="number" min="0" max="100000000" step="1" /></label>
               <label>Most shields a viewer can hold <input name="shield_max" type="number" min="1" max="10" step="1" /></label>
             </div>
 
-            <p class="section-title" style="margin-top:1rem">Reminders and stream</p>
+            <p class="section-title">Reminders and stream</p>
             <label class="check"><input type="checkbox" name="nudge_enabled" /> Remind viewers in chat once a day if they haven't claimed yet</label>
             <div class="grid tight-grid">
               <label>Remind from a streak of (days) <input name="nudge_min_streak" type="number" min="1" max="10000" step="1" /></label>
@@ -79,7 +79,26 @@
             <div class="row"><button type="submit">Save settings</button></div>
           </form>
         </div>
-      </div>`;
+      </div>
+      <style>
+        .daily-ms { margin-top: .45rem; }
+        .daily-ms { flex-wrap: nowrap !important; }
+        .row.tight.daily-ms input { width: auto !important; flex: 1 1 0; max-width: 130px; min-width: 0; padding-left: .6rem; padding-right: .5rem; }
+        .daily-viewer-card { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--line-soft); }
+        .daily-viewer-card:empty { display: none; }
+        .daily-viewer-name { font-size: 1.15rem; overflow-wrap: anywhere; margin-top: 0; }
+        .daily-mini > div { flex-basis: 90px; padding: .55rem .7rem; }
+        .daily-mini .big { font-size: 1.3rem; }
+        .stats.daily-mini .big { background: none; color: var(--text); }
+        #daily-top td, #daily-board td { white-space: nowrap; }
+        #daily-top td:nth-child(2), #daily-board td:nth-child(2) { white-space: normal; overflow-wrap: anywhere; }
+        #daily-top th, #daily-board th { padding-left: .4rem; padding-right: .4rem; }
+        #daily-top td, #daily-board td { padding-left: .4rem; padding-right: .4rem; }
+        .daily-mini .big small { font-size: .8rem; color: var(--muted); -webkit-text-fill-color: var(--muted); }
+        .daily-fix-row { align-items: flex-end; }
+        #daily-stats .big { font-size: 2.2rem; }
+        #daily-example { padding: .6rem .8rem; border-radius: 12px; background: rgba(83,252,24,.06); border: 1px solid rgba(83,252,24,.2); color: var(--text); }
+      </style>`;
   }
 
   // ---------- milestones editor ----------
@@ -87,7 +106,7 @@
     const box = root.querySelector("#daily-milestones");
     const rows = list && list.length ? list : [];
     box.innerHTML = rows.map((m) => `
-      <div class="row tight daily-ms" style="margin-top:.4rem">
+      <div class="row tight daily-ms">
         <span class="muted">Day</span>
         <input class="ms-day" type="number" min="1" max="10000" step="1" value="${H.esc(m.day)}" />
         <span class="muted">bonus</span>
@@ -122,25 +141,25 @@
 
     const top = st.top_current || [];
     root.querySelector("#daily-top").innerHTML = top.length
-      ? `<table><tr><th>#</th><th>Viewer</th><th>Streak</th><th>Today</th></tr>
+      ? `<div class="table-wrap"><table><tr><th>#</th><th>Viewer</th><th>Streak</th><th>Today</th></tr>
           ${top.map((r, i) => `<tr>
             <td>${i + 1}</td>
             <td><a href="#" data-look="${H.esc(r.username)}">${H.esc(r.username)}</a>${r.shields > 0 ? " 🛡️" : ""}</td>
             <td>🔥 ${days(r.streak)}</td>
-            <td>${r.claimed_today ? '<span class="ok">claimed</span>' : '<span class="muted">not yet</span>'}</td></tr>`).join("")}
-        </table>`
+            <td>${r.claimed_today ? '<span class="pill done">claimed</span>' : '<span class="muted">not yet</span>'}</td></tr>`).join("")}
+        </table></div>`
       : `<p class="muted">No active streaks yet.</p>`;
 
     const board = st.leaderboard || [];
     root.querySelector("#daily-board").innerHTML = board.length
-      ? `<table><tr><th>#</th><th>Viewer</th><th>Best</th><th>Now</th><th>Claims</th></tr>
+      ? `<div class="table-wrap"><table><tr><th>#</th><th>Viewer</th><th>Best</th><th>Now</th><th>Claims</th></tr>
           ${board.map((r, i) => `<tr>
             <td>${i + 1}</td>
             <td><a href="#" data-look="${H.esc(r.username)}">${H.esc(r.username)}</a></td>
             <td>${days(r.best)}</td>
             <td>${r.streak ? H.fmt(r.streak) : '<span class="muted">0</span>'}</td>
             <td>${H.fmt(r.total_claims)}</td></tr>`).join("")}
-        </table>`
+        </table></div>`
       : `<p class="muted">Nobody has claimed yet.</p>`;
   }
 
@@ -173,14 +192,19 @@
           ? '<span class="warn">missed a day, a shield will save it</span>'
           : '<span class="muted">not claimed today yet</span>';
     box.innerHTML = `
-      <p><b>${H.esc(v.username)}</b>${v.is_blocked ? ' <span class="pill failed">blocked</span>' : ""}<br>
-        🔥 Streak: <b>${H.fmt(v.active_streak)}</b> ${v.active_streak !== v.streak ? `<span class="muted">(was ${H.fmt(v.streak)})</span>` : ""}
-        · Best: <b>${H.fmt(v.best)}</b> · 🛡️ Shields: <b>${H.fmt(v.shields)}</b>/${H.fmt(v.shield_max)}<br>
-        ${status}<br>
-        <span class="muted">Messages today: ${H.fmt(v.messages_today)} (needs ${H.fmt(v.min_messages)}) ·
+      <div class="daily-viewer-card">
+      <p class="daily-viewer-name"><b>${H.esc(v.username)}</b>${v.is_blocked ? ' <span class="pill failed">blocked</span>' : ""}</p>
+      <div class="stats daily-mini">
+        <div><span class="big">🔥 ${H.fmt(v.active_streak)}</span><span class="muted">streak${v.active_streak !== v.streak ? ` (was ${H.fmt(v.streak)})` : ""}</span></div>
+        <div><span class="big">${H.fmt(v.best)}</span><span class="muted">best</span></div>
+        <div><span class="big">🛡️ ${H.fmt(v.shields)}<small>/${H.fmt(v.shield_max)}</small></span><span class="muted">shields</span></div>
+      </div>
+      <p>${status}</p>
+      <p><span class="muted">Messages today: ${H.fmt(v.messages_today)} (needs ${H.fmt(v.min_messages)}) ·
           ${H.fmt(v.total_claims)} claims, ${H.fmt(v.total_points)} points from dailies · last claim: ${H.esc(v.last_claim_day || "never")}</span></p>
-      <form id="daily-fix" class="row" autocomplete="off">
-        <label style="margin:0;flex:1">Set streak to <input name="streak" type="number" min="0" max="100000" step="1" value="${H.esc(v.active_streak)}" /></label>
+      </div>
+      <form id="daily-fix" class="row daily-fix-row" autocomplete="off">
+        <label class="field-grow">Set streak to <input name="streak" type="number" min="0" max="100000" step="1" value="${H.esc(v.active_streak)}" /></label>
         <button type="submit" class="small">Save streak</button>
       </form>
       <div class="row">
@@ -300,10 +324,10 @@
         return;
       }
       card.innerHTML = `
-        <h2>Daily claims 🔥</h2>
-        <p><b>${H.fmt(state.claims_today)}</b> claimed today</p>
-        <p>${state.top_user
-          ? `Longest streak: <b>${H.esc(state.top_user)}</b> · ${days(state.top_streak)}`
+        <div class="live-head"><span class="hub-tag pink">Daily 🔥</span></div>
+        <div class="stats"><div><span class="big">${H.fmt(state.claims_today)}</span><span class="muted">claimed today</span></div></div>
+        <p class="live-line">${state.top_user
+          ? `Longest streak: <b>${H.esc(state.top_user)}</b> · 🔥 ${days(state.top_streak)}`
           : '<span class="muted">No active streaks yet</span>'}</p>
         <div class="row"><button class="small ghost" data-daily-open>Open Daily</button></div>`;
       const btn = card.querySelector("[data-daily-open]");

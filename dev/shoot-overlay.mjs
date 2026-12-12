@@ -20,7 +20,13 @@ const names = process.argv.slice(2).length ? process.argv.slice(2) : fs.readdirS
 const browser = await pw.chromium.launch();
 let failed = 0;
 for (const name of names) {
-  const fx = JSON.parse(fs.readFileSync(path.join(FIX, `${name}.json`), "utf8"));
+  // Times in fixtures are relative: 2099-01-01T00:MM:SSZ means "now + MM:SS",
+  // 2098-12-31T23:59:SSZ means "now - (60 - SS) seconds".
+  const fx = JSON.parse(
+    fs.readFileSync(path.join(FIX, `${name}.json`), "utf8")
+      .replace(/2099-01-01T00:(\d\d):(\d\d)(?:\.000)?Z/g, (_, m, s2) => new Date(Date.now() + (m * 60 + +s2) * 1000).toISOString())
+      .replace(/2098-12-31T23:59:(\d\d)Z/g, (_, s2) => new Date(Date.now() - (60 - s2) * 1000).toISOString()),
+  );
   const page = await browser.newPage({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 });
   const errors = [];
   page.on("pageerror", (e) => errors.push(String(e)));
@@ -48,10 +54,7 @@ for (const name of names) {
     linear-gradient(135deg, #2d5016, #6b8e23 40%, #87ceeb 70%, #4a4a4a) !important;}` });
   if (fx.tts) {
     await page.evaluate((t) => {
-      document.getElementById("tts-user").textContent = t.username;
-      document.getElementById("tts-voice").textContent = t.voice;
-      document.getElementById("tts-text").textContent = t.text;
-      document.getElementById("tts").classList.add("show");
+      show(t); // the overlay's own TTS display function
     }, fx.tts);
   }
   await page.waitForTimeout(fx.wait ?? 1200);

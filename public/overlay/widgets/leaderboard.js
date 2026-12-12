@@ -16,17 +16,18 @@
     const isMsgs = b.board === "messages";
     const list = rows.length
       ? rows.map((r) => `
-        <li class="lb-row ${PLACE_CLASS[r.rank - 1] || ""}" style="animation-delay:${(r.rank - 1) * 70}ms">
-          <span class="lb-place">${r.rank}</span>
+        <li class="lb-row ${PLACE_CLASS[r.rank - 1] || ""}" style="animation-delay:${200 + (r.rank - 1) * 70}ms">
+          <span class="lb-place hub-num">${r.rank}</span>
           <span class="lb-emoji">${h.esc(r.emoji || "")}</span>
           <span class="lb-name">${h.esc(r.username)}</span>
-          <span class="lb-val">${h.fmt(isMsgs ? r.messages : r.points)}<small>${isMsgs ? " msgs" : " pts"}</small></span>
+          <span class="lb-val hub-num">${h.fmt(isMsgs ? r.messages : r.points)}<small>${isMsgs ? " msgs" : " pts"}</small></span>
         </li>`).join("")
-      : `<li class="lb-empty hub-muted">Nobody yet. Start chatting!</li>`;
-    return `<div class="hub-card lb-board">
-      <h3>🏆 ${h.esc(b.title || "Leaderboard")}</h3>
+      : `<li class="lb-empty"><span class="lb-empty-icon">🏁</span><b>Nobody yet</b><span class="hub-muted">Start chatting to claim #1!</span></li>`;
+    return `<div class="hub-card gold lb-board">
+      <div class="ov-head"><span class="hub-tag gold">🏆 Leaderboard</span><span class="ov-spacer"></span>${rows.length ? `<span class="hub-tag ghost">Top ${rows.length}</span>` : ""}</div>
+      <h3 class="ov-title lb-title">${h.esc(b.title || "Leaderboard")}</h3>
       <ol class="lb-list">${list}</ol>
-      <div class="lb-foot hub-muted">Type <b>!rank</b> to see yours</div>
+      <div class="ov-foot lb-foot"><span>Type <b class="ov-cmd">!rank</b> to see yours</span></div>
     </div>`;
   }
 
@@ -38,11 +39,14 @@
       slot.innerHTML = "";
       return;
     }
-    slot.innerHTML = `<div class="hub-card lb-rankup">
-      <div class="lb-rk-label">Rank up!</div>
+    slot.innerHTML = `<div class="hub-card gold lb-rankup">
+      <div class="lb-rk-rays"></div>
       <div class="lb-rk-emoji">${h.esc(cardNow.emoji || "🏆")}</div>
-      <div class="lb-rk-name">${h.esc(cardNow.username)}</div>
-      <div class="lb-rk-tier">is now <b>${h.esc(cardNow.tier)}</b></div>
+      <div class="lb-rk-body">
+        <span class="hub-tag gold lb-rk-label">⬆ Rank up!</span>
+        <div class="lb-rk-name">${h.esc(cardNow.username)}</div>
+        <div class="lb-rk-tier">is now <b>${h.esc(cardNow.tier)}</b></div>
+      </div>
     </div>`;
     widgetEl.classList.add("visible");
     cardTimer = setTimeout(showNextCard, CARD_MS);

@@ -1,0 +1,18 @@
+{
+  "tts": { "enabled": true, "paused": false, "waiting": 2,
+    "playing": { "username": "neverseenbetter", "voice_name": "Gary", "text": "yo gary this stream is actually fire today lets go" } },
+  "features": {
+    "polls": { "id": 7, "status": "open", "question": "Which game should we play next after this ranked grind is over?",
+      "options": ["Fortnite", "Minecraft hardcore", "Elden Ring (no hit run attempt, wish me luck)", "Just chatting", "Valorant", "Sleep"],
+      "counts": [412, 388, 1203, 12, 0, 0], "total": 2015, "ends_at": "+95s" },
+    "predictions": { "id": 3, "status": "open", "question": "Will gary win this round?", "ends_at": "+75s", "total": 48250, "bettors": 37,
+      "outcomes": [{ "n": 1, "title": "Yes, easy dub", "total": 30250, "pct": 63, "bettors": 21, "ratio": "1:1.6" },
+                   { "n": 2, "title": "No, he's throwing", "total": 18000, "pct": 37, "bettors": 16, "ratio": "1:2.7" }] },
+    "giveaways": { "id": 9, "status": "open", "prize": "$50 Steam gift card", "entries": 1284, "num_winners": 2, "entry_cost": 100, "ends_at": "+300s", "winners": [] },
+    "games": { "round": { "id": 12, "kind": "trivia", "mode": "random", "prompt": "What is the capital of Australia?", "reward": 500, "status": "open", "ends_at": "+38s", "winner": null, "answer": null },
+      "events": [{ "id": 1, "kind": "gamble", "user": "xXSuperLongUsername2024Xx", "other": null, "amount": 50000, "at": "-20s" }] },
+    "daily": { "enabled": true, "claims_today": 214, "top_user": "xXSuperLongUsername2024Xx", "top_streak": 142 },
+    "leaderboard": { "board": { "board": "week", "until": "+15s", "title": "Top this week" } },
+    "hype": { "mode": "meter", "level": 3, "max_level": 5, "pct": 88, "max_ends_at": "+1340s", "boost": { "multiplier": 2, "until": "+540s", "reason": "Hype level 2" } }
+  }
+}

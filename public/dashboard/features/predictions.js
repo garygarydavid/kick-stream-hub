@@ -52,9 +52,31 @@
     const active = p.status === "open" || p.status === "locked";
     return `<table class="pred-table"><thead><tr><th>#</th><th>Outcome</th><th>Points</th><th>%</th><th>People</th><th>Pays</th>${withWinButtons && active ? "<th></th>" : ""}</tr></thead><tbody>
       ${p.outcomes.map((o) => `<tr${p.winner === o.n ? ' class="ok"' : ""}>
-        <td>${o.n}</td><td>${esc(o.title)}</td><td><b>${fmt(o.total)}</b></td><td>${o.pct}%</td><td>${fmt(o.bettors)}</td><td>${esc(o.ratio)}</td>
-        ${withWinButtons && active ? `<td><button class="small" data-act="win" data-n="${o.n}">This won</button></td>` : ""}</tr>`).join("")}
+        <td class="po-n">${o.n}</td><td class="po-title"><b>${esc(o.title)}</b></td><td class="po-stat" data-label="Points"><b>${fmt(o.total)}</b></td><td class="po-stat" data-label="%">${o.pct}%</td><td class="po-stat" data-label="People">${fmt(o.bettors)}</td><td class="po-stat" data-label="Pays">${esc(o.ratio)}</td>
+        ${withWinButtons && active ? `<td class="po-win"><button class="small" data-act="win" data-n="${o.n}">This won</button></td>` : ""}</tr>`).join("")}
       </tbody></table>`;
+  }
+  const STYLE = `<style>
+    .pred-bars { margin: .6rem 0; max-width: 820px; }
+    .pred-bars .pred-live-out { margin-top: .55rem; }
+    .pred-bar { height: 10px; margin-top: .3rem; }
+    .pred-q { font-size: 1.25rem; overflow-wrap: anywhere; }
+    .pred-out input { min-width: 0; }
+    @media (max-width: 760px) {
+      .pred-stack tr { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .9rem; }
+      .pred-stack .po-n { display: none; }
+      .pred-stack .po-title { order: 1; flex: 1 1 calc(100% - 140px); overflow-wrap: anywhere; }
+      .pred-stack .po-win { order: 2; margin-left: auto; }
+      .pred-stack .po-stat { order: 3; font-size: .85rem; white-space: nowrap; }
+    }
+  </style>`;
+
+  const BAR_COLORS = ["var(--hub-blue)", "var(--hub-pink)", "var(--hub-purple)", "var(--hub-gold)", "var(--hub-mint)", "var(--hub-green)"];
+  /** One coloured bar per outcome (blue vs pink, like on stream). */
+  function predBars(p) {
+    return `<div class="pred-bars">${p.outcomes.map((o, i) => `
+      <div class="pred-live-out"><span><b>${o.n}.</b> ${esc(o.title)}</span><span><b>${fmt(o.total)}</b> · ${o.pct}% · ${esc(o.ratio)}</span></div>
+      <div class="hub-bar pred-bar"><i style="width:${Math.max(0, Math.min(100, Number(o.pct) || 0))}%;background:${BAR_COLORS[i % BAR_COLORS.length]}"></i></div>`).join("")}</div>`;
   }
 
   // ---------- tab ----------
@@ -69,11 +91,11 @@
       <div class="grid">
         <div class="card wide" id="pred-current"></div>
         <div class="card" id="pred-create">
-          <h2>Start a prediction</h2>
+          <h2>🔮 Start a prediction</h2>
           <p class="muted">Viewers bet their points with <code>!bet 1 100</code>. Winners split the losers' points.</p>
           <form id="pred-form">
             <label>Question <input name="question" maxlength="200" required placeholder="Will I win this game?" /></label>
-            <label style="margin-bottom:0">Outcomes (2 to 6)</label>
+            <label style="margin-bottom:.35rem">Outcomes (2 to 6)</label>
             <div id="pred-outs" style="display:flex;flex-direction:column;gap:.4rem;margin-top:.25rem">${outcomeInput("Yes")}${outcomeInput("No")}</div>
             <div class="row"><button type="button" class="small ghost" id="pred-add">+ Add outcome</button></div>
             <label>Betting time
@@ -93,10 +115,10 @@
         </div>
         <div class="card wide">
           <h2>Last 10 predictions</h2>
-          <div style="overflow-x:auto"><table><thead><tr><th>When</th><th>Question</th><th>Result</th><th>Points</th></tr></thead>
+          <div class="table-wrap"><table><thead><tr><th>When</th><th>Question</th><th>Result</th><th>Points</th></tr></thead>
           <tbody id="pred-history"></tbody></table></div>
         </div>
-      </div>`;
+      </div>${STYLE}`;
 
     const outs = section.querySelector("#pred-outs");
     section.querySelector("#pred-add").addEventListener("click", () => {
@@ -153,13 +175,15 @@
     const active = p && (p.status === "open" || p.status === "locked");
     root.querySelector("#pred-create").classList.toggle("hidden", Boolean(active));
     if (!p) {
-      box.innerHTML = `<h2>Predictions</h2><p class="muted">No prediction running. Start one below.</p>`;
+      box.innerHTML = `<h2>Predictions</h2><div class="empty"><span class="empty-icon">🔮</span><p>No prediction running.</p><p class="muted">Start one below. Chat bets points on what happens next.</p></div>`;
       return;
     }
     box.innerHTML = `
-      <h2>${esc(p.question)}</h2>
-      <p>${statusText(p)} · ${fmt(p.total)} points from ${fmt(p.bettors)} ${p.bettors === 1 ? "person" : "people"}</p>
-      <div style="overflow-x:auto">${outcomeTable(p, true)}</div>
+      <div class="live-head"><span class="hub-tag blue">Prediction</span>${active ? '<span class="live-meta on"><span class="hub-dot"></span>Live</span>' : ""}</div>
+      <h2 class="pred-q">${esc(p.question)}</h2>
+      <p>${statusText(p)} · <b class="hub-num">${fmt(p.total)}</b> points from <b class="hub-num">${fmt(p.bettors)}</b> ${p.bettors === 1 ? "person" : "people"}</p>
+      ${predBars(p)}
+      <div class="table-wrap stack-sm pred-stack">${outcomeTable(p, true)}</div>
       ${active ? `<p class="muted">Click <b>This won</b> next to the right answer to pay everyone out.</p>
       <div class="row">
         ${p.status === "open" ? '<button class="ghost" data-act="lock">Lock bets now</button>' : ""}
@@ -214,10 +238,11 @@
     }
     const active = s.status === "open" || s.status === "locked";
     card.innerHTML = `
-      <h2>Prediction</h2>
-      <p><b>${esc(s.question)}</b><br />${statusText(s)}</p>
-      <p>${s.outcomes.map((o) => `${o.n}) ${esc(o.title)}: <b>${fmt(o.total)}</b> (${o.pct}%, ${esc(o.ratio)})`).join("<br />")}</p>
-      <p class="muted">${fmt(s.total)} points from ${fmt(s.bettors)} ${s.bettors === 1 ? "person" : "people"}</p>
+      <div class="live-head"><span class="hub-tag blue">Prediction</span>${active ? '<span class="live-meta on"><span class="hub-dot"></span>Live</span>' : ""}</div>
+      <p class="live-title">${esc(s.question)}</p>
+      <p class="live-line">${statusText(s)}</p>
+      ${predBars(s)}
+      <p class="live-sub">${fmt(s.total)} points from ${fmt(s.bettors)} ${s.bettors === 1 ? "person" : "people"}</p>
       ${active ? `<div class="row">
         ${s.status === "open" ? '<button class="small" data-pl="lock">Lock now</button>' : ""}
         ${s.outcomes.map((o) => `<button class="small ghost" data-pl="win" data-n="${o.n}">${o.n} won</button>`).join("")}

@@ -1,0 +1,1 @@
+{"features": {"daily": {"enabled": true, "live": true, "pill": true, "claims_today": 1234567, "top_user": "gary_fan_01", "top_streak": 30, "events": [{"id": 3, "kind": "milestone", "user": "xX_TheLongestNameEver_Xx2", "streak": 365, "reward": 1234567, "bonus": 1000000, "at": "2030-01-01T00:00:00.000Z"}]}}, "tts": null, "wait": 1500}

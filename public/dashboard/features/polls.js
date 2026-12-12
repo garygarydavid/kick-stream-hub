@@ -63,7 +63,7 @@
     const vals = values && values.length ? values : ["", ""];
     box.innerHTML = vals.map((v, i) => `
       <div class="row tight poll-opt">
-        <span class="muted">${i + 1}.</span>
+        <span class="opt-num">${i + 1}</span>
         <input name="opt" maxlength="80" placeholder="Option ${i + 1}" value="${H.esc(v)}" />
         <button type="button" class="small ghost danger poll-del" title="Remove" ${vals.length <= 2 ? "disabled" : ""}>✕</button>
       </div>`).join("");
@@ -91,12 +91,13 @@
     root.querySelector("#poll-start").disabled = Boolean(p);
     root.querySelector("#poll-busy").classList.toggle("hidden", !p);
     if (!p) {
-      liveEl.innerHTML = `<h2>Live results</h2><p class="muted">No poll running. Start one with the form.</p>`;
+      liveEl.innerHTML = `<h2>Live results</h2><div class="empty"><span class="empty-icon">📊</span><p>No poll running.</p><p class="muted">Start one with the form and the results show up here live.</p></div>`;
     } else {
       liveEl.innerHTML = `
-        <h2>${H.esc(p.question)}</h2>
-        <p>${countdownHtml(p)} · <b>${H.fmt(p.total)}</b> vote${p.total === 1 ? "" : "s"}</p>
+        <div class="live-head"><span class="hub-tag purple">Live poll</span><span class="live-meta on"><span class="hub-dot"></span>${countdownHtml(p)}</span></div>
+        <h2 class="poll-q">${H.esc(p.question)}</h2>
         ${bars(p)}
+        <p class="poll-total"><b class="hub-num">${H.fmt(p.total)}</b> vote${p.total === 1 ? "" : "s"}</p>
         <p class="muted">Chat votes with <code>!vote 1</code> or just types the number.</p>
         <div class="row">
           <button data-act="end">End poll now</button>
@@ -150,7 +151,7 @@
     section.innerHTML = `
       <div class="grid">
         <div class="card">
-          <h2>New poll</h2>
+          <h2>📊 New poll</h2>
           <form id="poll-form" autocomplete="off">
             <div class="row" style="margin-top:0">
               <span class="muted">Quick:</span>
@@ -161,7 +162,7 @@
             <label>Question
               <input id="poll-question" name="question" maxlength="200" placeholder="Which game next?" required />
             </label>
-            <label style="margin-bottom:0">Options (2 to 6)</label>
+            <label style="margin-bottom:.35rem">Options (2 to 6)</label>
             <div id="poll-options"></div>
             <div class="row"><button type="button" class="small ghost" id="poll-add">+ Add option</button></div>
             <label>Timer
@@ -179,22 +180,28 @@
         <div class="card" id="poll-live"></div>
         <div class="card wide">
           <h2>Past polls</h2>
-          <div style="overflow-x:auto"><table>
+          <div class="table-wrap"><table>
             <thead><tr><th>When</th><th>Question</th><th>Result</th><th>Votes</th><th></th></tr></thead>
             <tbody id="poll-history"></tbody>
           </table></div>
         </div>
       </div>
       <style>
-        .poll-row { margin: .55rem 0; }
+        .poll-row { margin: .7rem 0; }
         .poll-row-head { display: flex; justify-content: space-between; gap: .75rem; }
-        .poll-row-head span:last-child { color: var(--muted); white-space: nowrap; }
-        .poll-row.lead .poll-row-head span:first-child { color: var(--accent); font-weight: 700; }
-        .poll-bar { height: 10px; background: var(--bg); border: 1px solid var(--line); border-radius: 999px; overflow: hidden; margin-top: .2rem; }
-        .poll-bar div { height: 100%; background: var(--accent); transition: width .4s ease; }
-        .poll-opt { margin: .35rem 0; }
+        .poll-row-head span:first-child { min-width: 0; overflow-wrap: anywhere; }
+        .poll-row-head span:last-child { color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+        .poll-row.lead .poll-row-head span:first-child { color: var(--hub-green); font-weight: 800; }
+        .poll-bar { height: 12px; background: rgba(255,255,255,.07); border-radius: 999px; overflow: hidden; margin-top: .3rem; }
+        .poll-bar div { height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--hub-purple), var(--hub-blue)); transition: width .6s var(--hub-ease); }
+        .poll-row.lead .poll-bar div { background: var(--hub-grad); }
+        .poll-q { font-size: 1.25rem; margin-bottom: .5rem; overflow-wrap: anywhere; }
+        .poll-total { color: var(--muted); }
+        .poll-total b { color: var(--text); font-size: 1.1rem; }
+        .poll-opt { margin: .4rem 0; }
         .poll-opt input { flex: 1 !important; width: auto !important; }
-        .poll-clock { font-weight: 700; font-variant-numeric: tabular-nums; }
+        .opt-num { display: grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 50%; background: rgba(139,92,246,.18); color: #c4b5fd; font-weight: 800; font-size: .85rem; }
+        .poll-clock { font-weight: 800; color: var(--text); font-variant-numeric: tabular-nums; }
       </style>`;
     optionInputs(["", ""]);
 
@@ -277,11 +284,11 @@
       <form class="poll-quick" autocomplete="off">
         <input name="q" maxlength="200" placeholder="Ask chat something…" />
         <input name="opts" maxlength="400" value="${QUICK.yesno}" placeholder="Options, separated by commas" />
-        <div class="row tight">
+        <div class="chip-row">
           <button type="button" class="small ghost" data-poll="preset" data-preset="yesno">Yes / No</button>
           <button type="button" class="small ghost" data-poll="preset" data-preset="one4">1 to 4</button>
           <button type="button" class="small ghost" data-poll="preset" data-preset="ab">A / B</button>
-          <select name="timer">${TIMERS.map(([v, t]) => `<option value="${v}"${v === 120 ? " selected" : ""}>${t}</option>`).join("")}</select>
+          <select name="timer" aria-label="Timer">${TIMERS.map(([v, t]) => `<option value="${v}"${v === 120 ? " selected" : ""}>${t}</option>`).join("")}</select>
         </div>
         <div class="row">
           <button type="submit" class="small" data-poll="start">Start poll</button>
@@ -344,10 +351,10 @@
     if (open) {
       card.dataset.mode = "open";
       card.innerHTML = `
-        <h2>Poll</h2>
-        <p><b>${H.esc(state.question)}</b></p>
+        <div class="live-head"><span class="hub-tag purple">Poll</span><span class="live-meta on"><span class="hub-dot"></span>${countdownHtml(state)}</span></div>
+        <p class="live-title">${H.esc(state.question)}</p>
         ${bars(state, 3)}
-        <p>${countdownHtml(state)} · <b>${H.fmt(state.total)}</b> vote${state.total === 1 ? "" : "s"}</p>
+        <p class="live-sub"><b class="hub-num" style="color:var(--text)">${H.fmt(state.total)}</b> vote${state.total === 1 ? "" : "s"}${state.options.length > 3 ? ` · top 3 of ${state.options.length} options` : ""}</p>
         <div class="row">
           <button class="small" data-poll="end">End poll</button>
           <button class="small ghost" data-poll="tab">Open Polls</button>
@@ -361,10 +368,10 @@
 
     if (card.dataset.mode !== "idle") {
       card.dataset.mode = "idle";
-      card.innerHTML = `<h2>Poll</h2><div class="poll-last"></div>${quickForm()}`;
+      card.innerHTML = `<div class="live-head"><span class="hub-tag purple">Poll</span><span class="live-meta">Quick start</span></div><div class="poll-last"></div>${quickForm()}`;
     }
     card.querySelector(".poll-last").innerHTML = state
-      ? `<p class="muted">Last poll: <b>${H.esc(state.question)}</b> · ${H.fmt(state.total)} vote${state.total === 1 ? "" : "s"}</p>${bars(state, 3)}`
+      ? `<p class="live-sub">Last poll: <b style="color:var(--text)">${H.esc(state.question)}</b> · ${H.fmt(state.total)} vote${state.total === 1 ? "" : "s"}</p>${bars(state, 3)}`
       : "";
   }
 

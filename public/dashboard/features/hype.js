@@ -40,6 +40,7 @@
     return `
       <div class="hype-dash-meter${active ? " on" : ""}${fire ? " hot" : ""}">
         <div class="hype-dash-head"><b>${H.esc(label)}</b><span>${fire}</span></div>
+        <div class="hype-dash-pips">${Array.from({ length: max }, (_, i) => `<i class="${active && i < lvl ? "done" : ""}">${i + 1}</i>`).join("")}</div>
         <div class="hype-dash-bar"><div style="width:${isMax ? 100 : pct}%"></div></div>
       </div>`;
   }
@@ -73,7 +74,7 @@
     else if (s.cooldown_until) state = `Cooling down: a new hype train can start in <b class="hype-clock" data-ends="${H.esc(s.cooldown_until)}">${H.clock(H.secondsLeft(s.cooldown_until))}</b>`;
     else state = `<span class="muted">No hype train right now. It starts when chat gets busy (${H.fmt(s.start_threshold)} hype).</span>`;
     box.innerHTML = `
-      <h2>Hype meter</h2>
+      <div class="live-head"><span class="hub-tag hot">Hype meter</span>${s.active ? '<span class="live-meta on"><span class="hub-dot"></span>Train running</span>' : ""}</div>
       ${meterHtml(s)}
       <p>${state}</p>
       ${boostHtml(s.boost)}
@@ -165,11 +166,11 @@
       <div class="grid">
         <div class="card" id="hype-live"><h2>Hype meter</h2><p class="muted">Loading…</p></div>
         <div class="card">
-          <h2>Points boost</h2>
+          <h2>⚡ Points boost</h2>
           <div id="hype-boost-now"></div>
           <div class="row">
-            <select id="hype-bm" style="width:auto">${BOOST_MULTS.map(([v, t]) => `<option value="${v}"${v === 2 ? " selected" : ""}>${t}</option>`).join("")}</select>
-            <select id="hype-bmin" style="width:auto">${BOOST_MINS.map(([v, t]) => `<option value="${v}"${v === 10 ? " selected" : ""}>${t}</option>`).join("")}</select>
+            <select id="hype-bm" class="field-grow" style="width:auto">${BOOST_MULTS.map(([v, t]) => `<option value="${v}"${v === 2 ? " selected" : ""}>${t}</option>`).join("")}</select>
+            <select id="hype-bmin" class="field-grow" style="width:auto">${BOOST_MINS.map(([v, t]) => `<option value="${v}"${v === 10 ? " selected" : ""}>${t}</option>`).join("")}</select>
           </div>
           <div class="row">
             <button id="hype-start-boost">Start a boost now</button>
@@ -183,7 +184,7 @@
             <label class="check"><input type="checkbox" name="enabled" /> Hype meter on</label>
             <label class="check"><input type="checkbox" name="only_live" /> Only while I'm live</label>
             <label class="check"><input type="checkbox" name="announce_start" /> Say in chat when a hype train starts</label>
-            <p class="section-title" style="margin-top:1rem">What fills the meter</p>
+            <p class="section-title">What fills the meter</p>
             <div class="grid tight-grid">
               <label>Each chat message <input type="number" min="0" name="pts_message" /></label>
               <label>…counted once per viewer every (seconds) <input type="number" min="0" name="message_cooldown_seconds" /></label>
@@ -194,16 +195,16 @@
               <label>1 hype per this many Kicks <input type="number" min="1" name="kicks_per_point" /></label>
               <label>Hype needed to start a train <input type="number" min="0" name="start_threshold" /></label>
             </div>
-            <p class="section-title" style="margin-top:1rem">Levels and rewards</p>
+            <p class="section-title">Levels and rewards</p>
             <p class="muted">Each level is reached once per hype train. Reward points go to everyone who chatted at least
               <input class="inline" type="number" min="1" max="5" name="min_messages" style="width:60px" /> times in the last
               <input class="inline" type="number" min="30" max="3600" name="reward_window_seconds" style="width:80px" /> seconds
               (not you, not blocked or ignored viewers). A boost never replaces a bigger one that's already running.</p>
-            <div style="overflow-x:auto"><table>
+            <div class="table-wrap"><table>
               <thead><tr><th>Level</th><th>Hype to fill</th><th>Points each</th><th>Boost (x, 1 = none)</th><th>Boost minutes</th></tr></thead>
               <tbody>${levelRows()}</tbody>
             </table></div>
-            <p class="section-title" style="margin-top:1rem">Draining and timing</p>
+            <p class="section-title">Draining and timing</p>
             <div class="grid tight-grid">
               <label>Starts draining after (seconds of no hype) <input type="number" min="0" name="decay_delay_seconds" /></label>
               <label>Drains this % of the level <input type="number" min="0" max="100" step="0.5" name="decay_percent" /></label>
@@ -218,8 +219,8 @@
           </form>
         </div>
         <div class="card wide">
-          <h2>Past hype trains</h2>
-          <div style="overflow-x:auto"><table>
+          <h2>🚂 Past hype trains</h2>
+          <div class="table-wrap"><table>
             <thead><tr><th>Started</th><th>Peak</th><th>Lasted</th><th>Points paid</th><th>Ended because</th></tr></thead>
             <tbody id="hype-history"></tbody>
           </table></div>
@@ -228,14 +229,19 @@
       </div>
       <style>
         .hype-dash-meter { margin: .25rem 0 .75rem; }
-        .hype-dash-head { display: flex; justify-content: space-between; gap: .75rem; margin-bottom: .3rem; }
-        .hype-dash-bar { height: 16px; background: var(--bg); border: 1px solid var(--line); border-radius: 999px; overflow: hidden; }
-        .hype-dash-bar div { height: 100%; background: var(--muted); transition: width .4s ease; }
-        .hype-dash-meter.on .hype-dash-bar div { background: var(--accent); }
-        .hype-dash-meter.hot .hype-dash-bar div { background: linear-gradient(90deg, var(--accent), var(--warn), #ff6a1f); }
-        .hype-pill { background: var(--warn); color: var(--accent-ink); font-weight: 700; }
+        .hype-dash-head { display: flex; justify-content: space-between; align-items: center; gap: .75rem; margin-bottom: .45rem; font-size: 1.05rem; }
+        .hype-dash-bar { height: 18px; background: rgba(255,255,255,.07); border-radius: 999px; overflow: hidden; }
+        .hype-dash-bar div { height: 100%; border-radius: inherit; background: var(--hub-faint); transition: width .6s var(--hub-ease); }
+        .hype-dash-meter.on .hype-dash-bar div { background: var(--hub-grad); }
+        .hype-dash-meter.hot .hype-dash-bar div { background: var(--hub-grad-hot); box-shadow: 0 0 18px rgba(255,61,139,.55); }
+        .hype-dash-meter.hot .hype-dash-head b { color: var(--hub-gold); }
+        .hype-dash-pips { display: flex; gap: .3rem; margin-bottom: .45rem; }
+        .hype-dash-pips i { flex: 1; text-align: center; font-style: normal; font-size: .7rem; font-weight: 800; line-height: 18px; border-radius: 6px; background: rgba(255,255,255,.06); color: var(--hub-faint); }
+        .hype-dash-pips i.done { background: rgba(255,200,61,.18); color: var(--hub-gold); }
+        .hype-pill { background: var(--hub-gold); color: var(--hub-on-accent); font-weight: 800; }
         .hype-clock { font-variant-numeric: tabular-nums; }
         .small-text { font-size: .8rem; }
+        #hype-form .table-wrap input.inline { width: 100%; min-width: 80px; }
       </style>`;
 
     section.addEventListener("click", (e) => {
@@ -310,7 +316,7 @@
           : meterHtml({ ...state, active: false });
     } else body = "";
     card.innerHTML = `
-      <h2>Hype</h2>
+      <div class="live-head"><span class="hub-tag hot">Hype</span>${state.mode === "meter" ? '<span class="live-meta on"><span class="hub-dot"></span>Hype train!</span>' : ""}</div>
       ${body}
       ${boostHtml(boost)}
       <div class="row">
@@ -318,12 +324,16 @@
         <button class="small ghost" data-hype="tab">Open Hype</button>
       </div>
       <style>
-        .live-card .hype-dash-head { display: flex; justify-content: space-between; gap: .75rem; margin-bottom: .3rem; }
-        .live-card .hype-dash-bar { height: 12px; background: var(--bg); border: 1px solid var(--line); border-radius: 999px; overflow: hidden; }
-        .live-card .hype-dash-bar div { height: 100%; background: var(--muted); }
-        .live-card .hype-dash-meter.on .hype-dash-bar div { background: var(--accent); }
-        .live-card .hype-dash-meter.hot .hype-dash-bar div { background: linear-gradient(90deg, var(--accent), var(--warn), #ff6a1f); }
-        .live-card .hype-pill { background: var(--warn); color: var(--accent-ink); font-weight: 700; }
+        .live-card .hype-dash-head { display: flex; justify-content: space-between; align-items: center; gap: .75rem; margin-bottom: .45rem; }
+        .live-card .hype-dash-bar { height: 14px; background: rgba(255,255,255,.07); border-radius: 999px; overflow: hidden; }
+        .live-card .hype-dash-bar div { height: 100%; border-radius: inherit; background: var(--hub-faint); }
+        .live-card .hype-dash-meter.on .hype-dash-bar div { background: var(--hub-grad); }
+        .live-card .hype-dash-meter.hot .hype-dash-bar div { background: var(--hub-grad-hot); box-shadow: 0 0 18px rgba(255,61,139,.55); }
+        .live-card .hype-dash-meter.hot .hype-dash-head b { color: var(--hub-gold); }
+        .live-card .hype-dash-pips { display: flex; gap: .3rem; margin-bottom: .45rem; }
+        .live-card .hype-dash-pips i { flex: 1; text-align: center; font-style: normal; font-size: .7rem; font-weight: 800; line-height: 18px; border-radius: 6px; background: rgba(255,255,255,.06); color: var(--hub-faint); }
+        .live-card .hype-dash-pips i.done { background: rgba(255,200,61,.18); color: var(--hub-gold); }
+        .live-card .hype-pill { background: var(--hub-gold); color: var(--hub-on-accent); font-weight: 800; }
       </style>`;
     if (!card.dataset.hypeBound) {
       card.dataset.hypeBound = "1";

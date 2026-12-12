@@ -6,6 +6,7 @@
   const revealUntil = {}; // winner id -> time (ms) the spin ends; 0 = no spin
   const tickedFor = {}; // countdown keys we already asked the server to tick for
   let firstRender = true;
+  let lastKey = null; // only animate the card in when the giveaway or its stage changes, not on every !join
 
   // Only touch the DOM when something actually changed (update() runs many times a second).
   function setText(node, text) {
@@ -24,6 +25,7 @@
     clearTimeout(el._gwHide);
     if (!s) {
       el.innerHTML = "";
+      lastKey = null;
       return;
     }
     const now = Date.now();
@@ -37,9 +39,16 @@
     }
     firstRender = false;
 
-    const pts = Number(s.prize_points) > 0 ? `<div class="gw-points">+${h.fmt(s.prize_points)} points</div>` : "";
+    const key = `${s.id}:${s.status}:${winners.map((w) => w.id).join(",")}`;
+    const fresh = key !== lastKey;
+    lastKey = key;
+    const prevCount = fresh ? null : (el.querySelector(".gw-count") || {}).textContent;
+
+    const pts = Number(s.prize_points) > 0 ? `<div class="gw-points hub-num">+${h.fmt(s.prize_points)} points</div>` : "";
     const head = `<div class="gw-prize">${h.esc(s.prize)}</div>${pts}`;
+    const entries = `<span class="gw-entries"><b class="gw-count hub-num">${h.fmt(s.entries)}</b> ${Number(s.entries) === 1 ? "entry" : "entries"}</span>`;
     let body;
+    let tone = "gold";
 
     if (s.status === "open") {
       const extras = [];
@@ -47,20 +56,21 @@
       if (s.subs_only) extras.push("Subscribers only");
       if (Number(s.num_winners) > 1) extras.push(`${s.num_winners} winners`);
       body = `
-        <div class="gw-label">Giveaway</div>${head}
-        <div class="gw-join">Type <b>!join</b> to enter</div>
-        ${extras.length ? `<div class="gw-extras">${extras.map(h.esc).join(" &middot; ")}</div>` : ""}
-        <div class="gw-stats"><span><b class="gw-count">${h.fmt(s.entries)}</b> ${Number(s.entries) === 1 ? "entry" : "entries"}</span>
-          ${s.ends_at ? `<span class="gw-clock" data-ends="${h.esc(s.ends_at)}"></span>` : ""}</div>`;
+        <div class="ov-head gw-head"><span class="hub-tag gold">🎁 Giveaway</span><span class="hub-dot"></span></div>${head}
+        ${extras.length ? `<div class="gw-extras">${extras.map((x) => `<span class="hub-tag ghost">${h.esc(x)}</span>`).join("")}</div>` : ""}
+        <div class="gw-join">Type <b class="ov-cmd">!join</b> to enter</div>
+        <div class="ov-foot gw-stats">${entries}
+          ${s.ends_at ? `<span class="ov-timer gw-clock" data-ends="${h.esc(s.ends_at)}"></span>` : ""}</div>`;
     } else if (!winners.length) {
+      tone = s.status === "ended" ? "muted" : "purple";
       body = `
-        <div class="gw-label">Giveaway</div>${head}
-        <div class="gw-join">Entries closed</div>
-        <div class="gw-stats"><span><b>${h.fmt(s.entries)}</b> ${Number(s.entries) === 1 ? "entry" : "entries"}</span>
-          <span>${s.status === "ended" ? "No winner" : "Drawing soon..."}</span></div>`;
+        <div class="ov-head gw-head"><span class="hub-tag ${s.status === "ended" ? "ghost" : "purple"}">🎁 Giveaway</span></div>${head}
+        <div class="gw-join gw-shut">Entries closed</div>
+        <div class="ov-foot gw-stats">${entries}
+          <span class="gw-wait">${s.status === "ended" ? "No winner" : "Drawing soon..."}</span></div>`;
     } else {
       body = `
-        <div class="gw-label">${winners.length > 1 ? "Winners" : "Winner"}</div>${head}
+        <div class="ov-head gw-head"><span class="hub-tag gold">🏆 ${winners.length > 1 ? "Winners" : "Winner"}</span></div>${head}
         <div class="gw-slots">${winners
           .map(
             (w) => `<div class="gw-slot" data-id="${w.id}">
@@ -68,7 +78,9 @@
           )
           .join("")}</div>`;
     }
-    el.innerHTML = `<div class="hub-card gw gw-${h.esc(s.status)}">${body}</div>`;
+    el.innerHTML = `<div class="hub-card ${tone} gw gw-${h.esc(s.status)}${fresh ? "" : " gw-still"}">${body}</div>`;
+    const countEl = el.querySelector(".gw-count");
+    if (countEl && prevCount != null && prevCount !== countEl.textContent) countEl.classList.add("ov-bump");
 
     const pool = (Array.isArray(s.names) && s.names.length ? s.names : []).concat(winners.map((w) => w.username));
     const slots = Array.from(el.querySelectorAll(".gw-slot")).map((node) => {
@@ -82,6 +94,7 @@
       if (clockEl) {
         const left = h.secondsLeft(clockEl.dataset.ends);
         setText(clockEl, left > 0 ? `Closes in ${h.clock(left)}` : "Closing...");
+        clockEl.classList.toggle("hurry", left <= 10);
         const key = `close-${s.id}`;
         if (left <= 0 && !tickedFor[key]) {
           tickedFor[key] = true;

@@ -33,22 +33,22 @@
   function init(section) {
     root = section;
     section.innerHTML = `
-      <h2 class="section-title">Right now</h2>
+      <h2 class="section-title"><span class="hub-dot"></span> Right now</h2>
       <div class="grid">
         <div class="card" id="games-live"></div>
         <div class="card" id="games-stats"></div>
       </div>
 
-      <h2 class="section-title" style="margin-top:1.5rem">Start a round</h2>
+      <h2 class="section-title gap-top">Start a round</h2>
       <div class="grid">
         <div class="card">
-          <h2>Trivia</h2>
+          <h2>🧠 Trivia</h2>
           <p class="muted">First person in chat to type the right answer wins the prize.</p>
           <div class="row">
-            <label style="flex:1;margin:0">Prize (points)<input type="number" min="0" id="games-t-reward" /></label>
-            <label style="flex:1;margin:0">Seconds<input type="number" min="5" max="600" id="games-t-seconds" /></label>
+            <label class="field-grow">Prize (points)<input type="number" min="0" id="games-t-reward" /></label>
+            <label class="field-grow">Seconds<input type="number" min="5" max="600" id="games-t-seconds" /></label>
           </div>
-          <div class="row"><button id="games-t-random">Start a random question</button></div>
+          <div class="row"><button id="games-t-random">🎲 Start a random question</button></div>
           <details>
             <summary>Ask my own question</summary>
             <label>Question<input id="games-t-question" maxlength="200" placeholder="What is the name of my dog?" /></label>
@@ -57,7 +57,7 @@
           </details>
         </div>
         <div class="card">
-          <h2>Word race</h2>
+          <h2>⚡ Word race</h2>
           <p class="muted">First person to type the word exactly wins. Leave the word empty for a random one.</p>
           <label>Word or phrase<input id="games-w-word" maxlength="40" placeholder="(random)" /></label>
           <div class="row">
@@ -65,18 +65,18 @@
             <label class="check"><input type="radio" name="games-w-mode" value="scramble" /> Scramble it</label>
           </div>
           <div class="row">
-            <label style="flex:1;margin:0">Prize (points)<input type="number" min="0" id="games-w-reward" /></label>
-            <label style="flex:1;margin:0">Seconds<input type="number" min="5" max="600" id="games-w-seconds" /></label>
+            <label class="field-grow">Prize (points)<input type="number" min="0" id="games-w-reward" /></label>
+            <label class="field-grow">Seconds<input type="number" min="5" max="600" id="games-w-seconds" /></label>
           </div>
           <div class="row"><button id="games-w-start">Start word race</button></div>
         </div>
       </div>
 
-      <h2 class="section-title" style="margin-top:1.5rem">Settings</h2>
+      <h2 class="section-title gap-top">Settings</h2>
       <form class="card" id="games-settings">
-        <div class="grid tight-grid">
+        <div class="grid tight-grid games-settings-grid">
           <div>
-            <h2>!gamble</h2>
+            <h2>🎰 !gamble</h2>
             <label class="check"><input type="checkbox" name="gamble_enabled" /> Gambling is on</label>
             <label>Chance to win (%)<input type="number" name="gamble_win_chance" min="1" max="99" /></label>
             <label>Smallest bet<input type="number" name="gamble_min_bet" min="1" /></label>
@@ -85,18 +85,18 @@
             <label>Show "big win" on stream from (points, 0 = never)<input type="number" name="gamble_big_win" min="0" /></label>
           </div>
           <div>
-            <h2>!duel</h2>
+            <h2>⚔️ !duel</h2>
             <label class="check"><input type="checkbox" name="duel_enabled" /> Duels are on</label>
             <label>Smallest duel<input type="number" name="duel_min_bet" min="1" /></label>
             <label>Biggest duel (0 = no limit)<input type="number" name="duel_max_bet" min="0" /></label>
             <label>Seconds to !accept<input type="number" name="duel_seconds" min="10" max="600" /></label>
-            <h2 style="margin-top:1rem">!give</h2>
+            <h2 style="margin-top:1.5rem">🎁 !give</h2>
             <label class="check"><input type="checkbox" name="give_enabled" /> Giving points is on</label>
             <label>Smallest gift<input type="number" name="give_min" min="1" /></label>
             <label>Seconds between gifts (per viewer)<input type="number" name="give_cooldown_seconds" min="0" /></label>
           </div>
           <div>
-            <h2>Rounds (defaults)</h2>
+            <h2>⏱️ Rounds (defaults)</h2>
             <label>Trivia prize<input type="number" name="trivia_reward" min="0" /></label>
             <label>Trivia seconds<input type="number" name="trivia_seconds" min="5" max="600" /></label>
             <label>Word race prize<input type="number" name="word_reward" min="0" /></label>
@@ -104,14 +104,24 @@
           </div>
         </div>
         <div class="row"><button type="submit">Save game settings</button></div>
-        <p class="muted">Chat commands: !gamble &lt;amount|half|all&gt; (or !roll), !duel @name &lt;amount&gt;, !accept, !decline, !give @name &lt;amount&gt;</p>
+        <p class="muted hint">Chat commands: <code>!gamble &lt;amount|half|all&gt;</code> (or <code>!roll</code>), <code>!duel @name &lt;amount&gt;</code>, <code>!accept</code>, <code>!decline</code>, <code>!give @name &lt;amount&gt;</code></p>
       </form>
 
-      <h2 class="section-title" style="margin-top:1.5rem">Recent games</h2>
-      <div class="card wide" style="overflow-x:auto">
-        <table><thead><tr><th>When</th><th>Game</th><th>What happened</th><th>Points</th></tr></thead>
-        <tbody id="games-log"></tbody></table>
-      </div>`;
+      <h2 class="section-title gap-top">Recent games</h2>
+      <div class="card wide">
+        <div class="table-wrap"><table style="margin-top:0"><thead><tr><th>When</th><th>Game</th><th>What happened</th><th>Points</th></tr></thead>
+        <tbody id="games-log"></tbody></table></div>
+      </div>
+      <style>
+        .gap-top { margin-top: 2rem !important; }
+        .games-settings-grid { align-items: start; gap: 0 2rem; }
+        .games-settings-grid h2 { margin-top: .5rem; }
+        .games-clock { font-variant-numeric: tabular-nums; color: var(--text); }
+        .games-prompt { font-size: 1.3rem; font-weight: 800; line-height: 1.3; margin: .25rem 0 .6rem; overflow-wrap: anywhere; }
+        .games-answer { display: inline-block; padding: .1rem .6rem; border-radius: 8px; background: rgba(83,252,24,.12); color: var(--hub-green); font-weight: 800; }
+        .games-event { display: flex; gap: .5rem; align-items: baseline; font-size: .88rem; color: var(--muted); margin: .4rem 0 0; overflow-wrap: anywhere; }
+        .games-event b { color: var(--text); }
+      </style>`;
 
     const $ = (s) => section.querySelector(s);
     $("#games-t-random").addEventListener("click", () =>
@@ -189,21 +199,21 @@
   }
 
   function roundCard(r) {
-    if (!r) return `<h2>Live round</h2><p class="muted">No round yet. Start trivia or a word race below.</p>`;
+    if (!r) return `<h2>Live round</h2><div class="empty"><span class="empty-icon">🎮</span><p>No round yet.</p><p class="muted">Start trivia or a word race below.</p></div>`;
     const prize = Number(r.reward) > 0 ? `${H.fmt(r.reward)} points` : "no prize";
     if (r.status === "open") {
-      return `<h2>Live round: ${roundName(r)}</h2>
-        <p style="font-size:1.15rem"><b>${H.esc(r.prompt)}</b></p>
-        <p>Answer: <span class="ok">${H.esc(r.answer)}</span>${r.answers.length > 1 ? ` <span class="muted">(also: ${H.esc(r.answers.slice(1).join(", "))})</span>` : ""}</p>
-        <p>${prize} · ${clockHtml(r)} left</p>
+      return `<div class="live-head"><span class="hub-tag mint">${roundName(r)}</span><span class="live-meta on"><span class="hub-dot"></span>${clockHtml(r)} left</span></div>
+        <p class="games-prompt">${H.esc(r.prompt)}</p>
+        <p>Answer: <span class="games-answer">${H.esc(r.answer)}</span>${r.answers.length > 1 ? ` <span class="muted">(also: ${H.esc(r.answers.slice(1).join(", "))})</span>` : ""}</p>
+        <p class="muted">Prize: <b style="color:var(--hub-gold)">${prize}</b></p>
         <div class="row"><button class="small ghost danger" data-games="end">End round</button></div>`;
     }
     const result =
       r.status === "won"
         ? `<span class="ok">${H.esc(r.winner_name)} won ${prize}</span>`
         : `<span class="muted">${r.status === "timeout" ? "Time ran out" : "You ended it"}, nobody won</span>`;
-    return `<h2>Last round: ${roundName(r)}</h2>
-      <p>${H.esc(r.prompt)}</p>
+    return `<div class="live-head"><span class="hub-tag ghost">Last round · ${roundName(r)}</span></div>
+      <p class="games-prompt" style="font-size:1.1rem">${H.esc(r.prompt)}</p>
       <p>Answer: <b>${H.esc(r.answer)}</b></p>
       <p>${result} · ${H.when(r.ended_at)}</p>`;
   }
@@ -213,7 +223,7 @@
     const waiting = duels.length
       ? `<p class="muted">Waiting duels: ${duels.map((d) => `${H.esc(d.challenger_name)} vs ${H.esc(d.target_name)} (${H.fmt(d.amount)})`).join(", ")}</p>`
       : "";
-    return `<h2>Today</h2>
+    return `<h2>📈 Today</h2>
       <div class="stats">
         <div><span class="big pos">+${H.fmt(s.gamble_won)}</span><span class="muted">won gambling</span></div>
         <div><span class="big neg">-${H.fmt(s.gamble_lost)}</span><span class="muted">lost gambling</span></div>
@@ -300,16 +310,16 @@
     const r = state && state.round;
     let body;
     if (r && r.status === "open") {
-      body = `<p><b>${roundName(r)}:</b> ${H.esc(r.prompt)}</p>
-        <p>${H.fmt(r.reward)} points · ${clockHtml(r)} left</p>
+      body = `<p class="live-title">${H.esc(r.prompt)}</p>
+        <p class="live-sub">Prize: <b style="color:var(--hub-gold)">${H.fmt(r.reward)} points</b></p>
         <div class="row"><button class="small ghost danger" data-games="end">End round</button>
           <button class="small ghost" data-games="tab">Open Games</button></div>`;
     } else {
       const result = r
         ? r.status === "won"
-          ? `<p class="ok">${H.esc(r.winner)} won! Answer: ${H.esc(r.answer)}</p>`
-          : `<p class="muted">Nobody got it. Answer: ${H.esc(r.answer)}</p>`
-        : `<p class="muted">No round running.</p>`;
+          ? `<p class="live-line">🏆 <b class="ok">${H.esc(r.winner)}</b> won! Answer: <b>${H.esc(r.answer)}</b></p>`
+          : `<p class="live-sub">Nobody got it. Answer: <b style="color:var(--text)">${H.esc(r.answer)}</b></p>`
+        : `<p class="live-sub">No round running. Start one:</p>`;
       body = `${result}
         <div class="row"><button class="small" data-games="trivia">Random trivia</button>
           <button class="small" data-games="scramble">Scramble</button>
@@ -319,11 +329,12 @@
     const events = ((state && state.events) || [])
       .map((e) =>
         e.kind === "duel"
-          ? `<p class="muted">Duel: ${H.esc(e.user)} beat ${H.esc(e.other)} (+${H.fmt(e.amount)})</p>`
-          : `<p class="muted">Big win: ${H.esc(e.user)} +${H.fmt(e.amount)}</p>`,
+          ? `<p class="games-event">⚔️ <span><b>${H.esc(e.user)}</b> beat <b>${H.esc(e.other)}</b> <span class="pos">+${H.fmt(e.amount)}</span></span></p>`
+          : `<p class="games-event">🎰 <span>Big win: <b>${H.esc(e.user)}</b> <span class="pos">+${H.fmt(e.amount)}</span></span></p>`,
       )
       .join("");
-    card.innerHTML = `<h2>Games</h2>${body}${events}`;
+    const open = r && r.status === "open";
+    card.innerHTML = `<div class="live-head"><span class="hub-tag mint">${open ? roundName(r) : "Games"}</span>${open ? `<span class="live-meta on"><span class="hub-dot"></span>${clockHtml(r)} left</span>` : ""}</div>${body}${events}`;
     if (r && r.status === "open") liveClock = setInterval(() => updateClocks(card), 500);
   }
 

@@ -84,11 +84,11 @@
   function winnersList(g, withReroll) {
     const ws = g.winners || [];
     if (!ws.length) return "";
-    return `<table><tbody>${ws.map((w) => `<tr>
-        <td><b>${H.esc(w.username)}</b></td>
-        <td>${pill(WIN, w.status)} ${w.status === "pending" ? clockSpan(w.claim_ends_at, "claim", w.id) : ""}</td>
-        ${withReroll && (w.status === "pending" || w.status === "no_show") ? `<td><button class="small ghost" data-gw="reroll-one" data-id="${w.id}">Reroll</button></td>` : ""}
-      </tr>`).join("")}</tbody></table>`;
+    return `<div class="gw-winners">${ws.map((w) => `<div class="gw-winner">
+        <b class="gw-w-name">🏆 ${H.esc(w.username)}</b>
+        <span class="gw-w-status">${pill(WIN, w.status)} ${w.status === "pending" ? clockSpan(w.claim_ends_at, "claim", w.id) : ""}</span>
+        ${withReroll && (w.status === "pending" || w.status === "no_show") ? `<button class="small ghost" data-gw="reroll-one" data-id="${w.id}">Reroll</button>` : ""}
+      </div>`).join("")}</div>`;
   }
 
   async function action(what, extra = {}) {
@@ -139,7 +139,7 @@
     const g = current;
     $("#gw-create").classList.toggle("hidden", Boolean(g));
     if (!g) {
-      $("#gw-current").innerHTML = `<p class="muted">No giveaway running. Start one on the left.</p>`;
+      $("#gw-current").innerHTML = `<div class="empty"><span class="empty-icon">🎁</span><p>No giveaway running.</p><p class="muted">Start one with the form. Chat enters with <code>!join</code>.</p></div>`;
       return;
     }
     const facts = [
@@ -150,7 +150,7 @@
       Number(g.claim_seconds) > 0 ? `${g.claim_seconds}s to claim` : "No claim needed",
     ].filter(Boolean);
     $("#gw-current").innerHTML = `
-      <p style="font-size:1.25rem;margin:.25rem 0"><b>${H.esc(g.prize)}</b>${Number(g.prize_points) > 0 ? ` <span class="ok">+${H.fmt(g.prize_points)} points</span>` : ""}</p>
+      <p class="gw-prize">🎁 ${H.esc(g.prize)}${Number(g.prize_points) > 0 ? ` <span class="gw-bonus">+${H.fmt(g.prize_points)} points</span>` : ""}</p>
       <p>${pill(STATUS, g.status)} ${g.status === "open" && g.ends_at ? `closes in ${clockSpan(g.ends_at, "close", g.id)}` : ""}</p>
       <p class="muted">${facts.join(" &middot; ")}</p>
       ${g.status === "open" ? `<p class="muted">Viewers type <code>!join</code> in chat to enter.</p>` : ""}
@@ -211,12 +211,12 @@
     root = section;
     section.innerHTML = `
       <div class="grid">
-        <div class="card">
-          <h2>Current giveaway</h2>
+        <div class="card gw-current-card">
+          <div class="live-head"><span class="hub-tag gold">Giveaway</span><span class="live-meta">Current</span></div>
           <div id="gw-current"><p class="muted">Loading...</p></div>
         </div>
         <form class="card" id="gw-create">
-          <h2>Start a giveaway</h2>
+          <h2>🎁 Start a giveaway</h2>
           <label>Prize <input name="prize" required maxlength="200" placeholder="e.g. Steam gift card" /></label>
           <label>Bonus points for each winner <input name="prize_points" type="number" min="0" step="1" value="0" /></label>
           <label>Points to enter <input name="entry_cost" type="number" min="0" step="1" value="0" /></label>
@@ -226,21 +226,33 @@
             <input name="claim_seconds" type="number" min="0" max="3600" step="1" value="60" /></label>
           <label class="check"><input name="subs_only" type="checkbox" /> Subscribers only</label>
           <div class="row"><button type="submit">Start giveaway</button></div>
-          <p class="muted">The bot announces it in chat and it shows on your OBS overlay.</p>
+          <p class="muted hint">The bot announces it in chat and it shows on your OBS overlay.</p>
         </form>
         <div class="card wide">
           <h2 id="gw-entries-title">Entries</h2>
-          <div class="row"><input id="gw-search" placeholder="Search a name" />
+          <div class="row"><input id="gw-search" placeholder="Search a name" style="max-width:340px" />
             <span id="gw-entries-count" class="muted"></span>
             <button class="small ghost hidden" id="gw-back">Back to current</button></div>
-          <table><thead><tr><th>Viewer</th><th>Paid</th><th>Joined</th></tr></thead><tbody id="gw-entries"></tbody></table>
+          <div class="table-wrap"><table><thead><tr><th>Viewer</th><th>Paid</th><th>Joined</th></tr></thead><tbody id="gw-entries"></tbody></table></div>
         </div>
         <div class="card wide">
           <h2>Past giveaways</h2>
-          <table><thead><tr><th>Started</th><th>Prize</th><th>Entries</th><th>Winners</th><th>Result</th><th></th></tr></thead>
-            <tbody id="gw-history"></tbody></table>
+          <div class="table-wrap"><table><thead><tr><th>Started</th><th>Prize</th><th>Entries</th><th>Winners</th><th>Result</th><th></th></tr></thead>
+            <tbody id="gw-history"></tbody></table></div>
         </div>
-      </div>`;
+      </div>
+      <style>
+        .gw-prize { font-size: 1.35rem; font-weight: 900; margin: .25rem 0 .5rem; overflow-wrap: anywhere; }
+        .gw-bonus { display: inline-block; font-size: .95rem; font-weight: 800; color: var(--hub-gold); }
+        .gw-winners { margin: .75rem 0; border-top: 1px solid var(--line-soft); }
+        .gw-winner { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .75rem; padding: .6rem 0; border-bottom: 1px solid var(--line-soft); }
+        .gw-w-name { flex: 1 1 160px; min-width: 0; overflow-wrap: anywhere; }
+        .gw-w-status { display: inline-flex; align-items: center; gap: .5rem; white-space: nowrap; }
+        .gw-current-card:has(+ #gw-create.hidden) { grid-column: 1 / -1; }
+        .gw-clock { font-weight: 800; font-variant-numeric: tabular-nums; color: var(--text); }
+        .gw-live-winners { display: flex; flex-wrap: wrap; gap: .35rem .75rem; margin: .5rem 0; }
+        .gw-live-winners span { display: inline-flex; gap: .4rem; align-items: center; min-width: 0; overflow-wrap: anywhere; }
+      </style>`;
     section.addEventListener("click", (e) => {
       const view = e.target.closest("[data-view]");
       if (view) {
@@ -290,12 +302,12 @@
       ticked[`close-${g.id}`] = true;
       H.tick();
     }
-    const ws = (g.winners || []).map((w) => `<b>${H.esc(w.username)}</b> ${pill(WIN, w.status)}`).join(" ");
+    const ws = (g.winners || []).map((w) => `<span>🏆 <b>${H.esc(w.username)}</b> ${pill(WIN, w.status)}</span>`).join("");
     card.innerHTML = `
-      <h2>Giveaway</h2>
-      <p><b>${H.esc(g.prize)}</b></p>
-      <p>${pill(STATUS, g.status)} &middot; ${plural(g.entries, "entry", "entries")}${left !== null ? ` &middot; closes in ${H.clock(left)}` : ""}</p>
-      ${ws ? `<p>${ws}</p>` : ""}
+      <div class="live-head"><span class="hub-tag gold">Giveaway</span>${left !== null ? `<span class="live-meta on"><span class="hub-dot"></span>closes in <b class="hub-num">${H.clock(left)}</b></span>` : ""}</div>
+      <p class="live-title">🎁 ${H.esc(g.prize)}</p>
+      <p class="live-line">${pill(STATUS, g.status)} &middot; <b class="hub-num">${H.fmt(g.entries)}</b> ${Number(g.entries) === 1 ? "entry" : "entries"}${Number(g.num_winners) > 1 ? ` &middot; ${g.num_winners} winners` : ""}</p>
+      ${ws ? `<div class="gw-live-winners">${ws}</div>` : ""}
       ${buttons(g, true)}`;
     if (!card.dataset.gwBound) {
       card.dataset.gwBound = "1";

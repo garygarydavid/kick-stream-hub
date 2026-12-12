@@ -1,0 +1,1 @@
+{"features": {"hype": {"mode": "meter", "session_id": 7, "level": 2, "max_level": 5, "pct": 88, "goal": 100, "decay_starts_at": "2026-12-12T12:00:30.000Z", "decay_pct_per_sec": 0.5, "max_ends_at": "2026-12-12T12:07:32.000Z", "boost": null, "levelup": null, "now": "2026-12-12T12:00:00.000Z"}}, "tts": null, "wait": 1500}

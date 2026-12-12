@@ -46,6 +46,10 @@ function show(item) {
   $("tts-user").textContent = item.username;
   $("tts-voice").textContent = item.voice;
   $("tts-text").textContent = item.text;
+  // Presentation only: smaller font for long messages so they still fit.
+  const len = String(item.text || "").length;
+  $("tts").classList.toggle("tts-long", len > 150 && len <= 300);
+  $("tts").classList.toggle("tts-xl", len > 300);
   $("tts").classList.add("show");
 }
 function hide() {

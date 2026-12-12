@@ -1,0 +1,12 @@
+{
+  "tts": { "enabled": true, "paused": true, "waiting": 0, "playing": null },
+  "features": {
+    "polls": { "id": 6, "status": "ended", "question": "Pineapple on pizza?", "options": ["Yes", "No"], "counts": [120, 120], "total": 240, "winners": [1, 2] },
+    "predictions": null,
+    "giveaways": null,
+    "games": { "round": { "id": 11, "kind": "word", "mode": "scramble", "prompt": "OOGAKRAN", "reward": 300, "status": "won", "ends_at": "-60s", "winner": "mia_plays", "answer": "kangaroo" }, "events": [] },
+    "daily": { "enabled": true, "claims_today": 0, "top_user": null, "top_streak": 0 },
+    "leaderboard": null,
+    "hype": { "mode": "idle", "pct": 35, "cooldown_until": null, "waiting_for_live": false }
+  }
+}

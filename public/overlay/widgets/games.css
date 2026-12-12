@@ -1,25 +1,37 @@
-/* games overlay widget */
+/* games overlay widget (left zone, 520px). Header/foot pieces (.ov-*) live in overlay.css. */
 .widget-games { display: none; }
 .widget-games.visible { display: flex; flex-direction: column; gap: 14px; }
-.games-card h3 { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; letter-spacing: .04em; }
-.games-prize { font-size: 20px; color: #ffd34d; font-weight: 800; white-space: nowrap; }
-.games-prompt { font-size: 28px; font-weight: 700; line-height: 1.3; word-wrap: break-word; }
-.games-prompt.games-word { font-size: 40px; letter-spacing: .12em; text-align: center; padding: 6px 0; font-family: "Consolas", "Courier New", monospace; }
-.games-hint { margin-top: 6px; font-size: 18px; }
-.games-timer { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
-.games-bar { flex: 1; height: 10px; border-radius: 999px; background: rgba(255,255,255,.15); overflow: hidden; }
-.games-bar i { display: block; height: 100%; background: #53fc18; transition: width .25s linear; }
-.games-clock { font-size: 26px; min-width: 64px; text-align: right; font-variant-numeric: tabular-nums; }
-.games-clock.games-hurry { color: #ff5a5a; }
-.games-winner { font-size: 36px; font-weight: 800; color: #fff; word-wrap: break-word; }
-.games-answer { color: #ffd34d; }
-.games-win { border-color: #ffd34d; }
-.games-timeout { border-color: #8a998f; }
-.games-event { padding: 14px 20px; }
-.games-event h3 { font-size: 22px; margin-bottom: 4px; }
-.games-event-line { font-size: 22px; }
-.games-event-amount { font-size: 28px; font-weight: 800; color: #ffd34d; }
-.games-bigwin { border-color: #ffd34d; }
-.games-bigwin h3 { color: #ffd34d; }
-.games-duel { border-color: #ff8a3d; }
-.games-duel h3 { color: #ff8a3d; }
+.games-card.games-still { animation: none; }
+.games-prize { flex: none; padding: 3px 12px; border-radius: 999px; background: rgba(255, 200, 61, 0.15);
+  color: var(--hub-gold); font-size: 21px; font-weight: 900; white-space: nowrap; }
+
+/* Open round */
+.games-prompt { font-size: 30px; font-weight: 800; line-height: 1.25; overflow-wrap: anywhere; }
+.games-prompt.games-word { margin: 4px 0; padding: 14px 10px; border-radius: 14px; background: rgba(255, 255, 255, 0.06);
+  text-align: center; font-size: 46px; font-weight: 900; letter-spacing: 0.14em; text-transform: uppercase; }
+.games-blue .games-prompt.games-word { color: var(--hub-blue); }
+.games-purple .games-prompt.games-word { color: #b79cff; }
+.games-pink .games-prompt.games-word { color: var(--hub-pink); }
+.games-timer { display: flex; align-items: center; gap: 14px; margin-top: 16px; }
+.games-bar { flex: 1; height: 12px; }
+.games-bar > i { transition: width 0.3s linear; }
+.games-clock { min-width: 82px; justify-content: center; }
+.games-hint { justify-content: flex-start; }
+
+/* Result */
+.games-winner { font-size: 32px; font-weight: 900; line-height: 1.15; overflow-wrap: anywhere; }
+.games-win .games-winner { background: var(--hub-grad-gold); -webkit-background-clip: text; background-clip: text; color: transparent;
+  animation: hub-bump 0.7s var(--hub-pop) 0.2s both; }
+.games-answer-line { margin-top: 8px; font-size: 22px; font-weight: 600; color: var(--hub-muted); overflow-wrap: anywhere; }
+.games-answer { color: var(--hub-text); font-weight: 800; }
+.games-was { font-size: 21px; font-weight: 600; }
+.games-timeout .games-winner { font-size: 34px; }
+
+/* Big win / duel cards */
+.games-event { padding: 16px 22px; }
+.games-event .ov-head { margin-bottom: 6px; }
+.games-event-line { font-size: 23px; font-weight: 600; overflow-wrap: anywhere; }
+.games-event-line b { font-weight: 900; }
+.games-event-amount { margin-top: 2px; font-size: 34px; font-weight: 900; }
+.games-bigwin .games-event-amount { background: var(--hub-grad-gold); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.games-duel .games-event-amount { color: var(--hub-pink); }

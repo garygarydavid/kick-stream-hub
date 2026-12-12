@@ -1,0 +1,203 @@
+{
+  "/api/status": {
+    "kick": {
+      "connected": true, "broadcaster_name": "garydavid",
+      "subscriptions": [{ "event": "chat.message.sent" }, { "event": "channel.followed" }],
+      "last_event_at": "-42s", "last_rejected_at": null, "error": null,
+      "redirect_uri": "https://hub.example.workers.dev/api/kick/callback",
+      "webhook_url": "https://hub.example.workers.dev/api/kick/webhook"
+    },
+    "stats": { "viewers": 1284, "top_points": 1234567 },
+    "settings": {
+      "points_enabled": true, "points_per_message": 10, "message_cooldown_seconds": 30, "award_broadcaster": false,
+      "ignored_usernames": ["botrix", "kickbot"], "bot_enabled": true, "command_cooldown_seconds": 5,
+      "tts_enabled": true, "tts_paused": false, "tts_cost": 500, "tts_max_chars": 200, "tts_user_cooldown_seconds": 60,
+      "tts_daily_cap": 0, "tts_max_queue": 20, "tts_volume": 80, "tts_blocked_words": ["slur1", "slur2"], "fish_model": "s1"
+    }
+  },
+  "/api/ledger": {
+    "entries": [
+      { "created_at": "-30s", "viewers": { "username": "xXSuperLongUsername2024Xx" }, "delta": 2500, "balance_after": 1234567, "reason": "Hype level 3 reward" },
+      { "created_at": "-95s", "viewers": { "username": "neverseenbetter" }, "delta": -500, "balance_after": 4120, "reason": "TTS (gary)" },
+      { "created_at": "-180s", "viewers": { "username": "mia_plays" }, "delta": 10, "balance_after": 880, "reason": "Chat message" },
+      { "created_at": "-400s", "viewers": { "username": "tomtom" }, "delta": -1000, "balance_after": 0, "reason": "!gamble lost" },
+      { "created_at": "-800s", "viewers": { "username": "kickfan99" }, "delta": 300, "balance_after": 12300, "reason": "Daily claim (day 12)" }
+    ]
+  },
+  "/api/viewers": {
+    "total": 1284,
+    "viewers": [
+      { "kick_user_id": 1, "username": "xXSuperLongUsername2024Xx", "points": 1234567, "message_count": 18234, "last_message_at": "-30s", "is_blocked": false },
+      { "kick_user_id": 2, "username": "neverseenbetter", "points": 4120, "message_count": 912, "last_message_at": "-95s", "is_blocked": false },
+      { "kick_user_id": 3, "username": "mia_plays", "points": 880, "message_count": 77, "last_message_at": "-180s", "is_blocked": false },
+      { "kick_user_id": 4, "username": "botrix", "points": 0, "message_count": 5021, "last_message_at": "-3600s", "is_blocked": true },
+      { "kick_user_id": 5, "username": "tomtom", "points": 0, "message_count": 12, "last_message_at": null, "is_blocked": false }
+    ]
+  },
+  "/api/tts": {
+    "overlay_url": "https://hub.example.workers.dev/overlay/?key=8f2a1c9d0b7e4f3a",
+    "fish_key_set": false,
+    "queue": [
+      { "id": 41, "username": "neverseenbetter", "voice_name": "Gary", "text": "yo gary this stream is actually fire today lets go", "status": "playing" },
+      { "id": 42, "username": "xXSuperLongUsername2024Xx", "voice_name": "Trump", "text": "This is the greatest stream, maybe ever. Many people are saying it. Tremendous chat, the best chat.", "status": "queued" },
+      { "id": 43, "username": "mia_plays", "voice_name": "Gary", "text": "hi gary!!", "status": "queued" }
+    ],
+    "voices": [
+      { "id": 1, "name": "Gary", "command": "gary", "fish_voice_id": "a1b2c3d4e5f60718293a4b5c6d7e8f90", "cost": null, "speed": 1, "enabled": true },
+      { "id": 2, "name": "Trump", "command": "trump", "fish_voice_id": "e58b0d7efca34eb38d5c4985e378abcb", "cost": 1000, "speed": 1.1, "enabled": true },
+      { "id": 3, "name": "Anime girl", "command": "uwu", "fish_voice_id": "7f92f8afb8ec43bf81429cc1c9199cb1", "cost": null, "speed": 1.2, "enabled": false }
+    ],
+    "history": [
+      { "created_at": "-120s", "username": "kickfan99", "voice_name": "Gary", "text": "gg", "status": "done", "refunded": false, "error": null },
+      { "created_at": "-300s", "username": "tomtom", "voice_name": "Trump", "text": "skip this song pls", "status": "skipped", "refunded": true, "error": null },
+      { "created_at": "-900s", "username": "mia_plays", "voice_name": "Anime girl", "text": "konnichiwa", "status": "failed", "refunded": true, "error": "Fish API: 402 out of credits" }
+    ]
+  },
+  "/api/f/polls/state": {
+    "poll": {
+      "id": 7, "status": "open", "question": "Which game should we play next after this ranked grind is over?",
+      "options": ["Fortnite", "Minecraft hardcore", "Elden Ring (no hit run attempt, wish me luck)", "Just chatting"],
+      "counts": [412, 388, 1203, 12], "total": 2015, "ends_at": "+95s"
+    },
+    "history": [
+      { "id": 6, "status": "ended", "question": "Pineapple on pizza?", "options": ["Yes", "No"], "results": [120, 120], "total_votes": 240, "winners": [1, 2], "ended_at": "-3600s", "duration_seconds": 60 },
+      { "id": 5, "status": "ended", "question": "Best skin?", "options": ["Peely", "Jonesy", "Fishstick"], "results": [5, 22, 9], "total_votes": 36, "winners": [2], "ended_at": "-7200s", "duration_seconds": 120 },
+      { "id": 4, "status": "canceled", "question": "Should I dye my hair?", "options": ["Yes", "No"], "results": [0, 0], "total_votes": 0, "winners": [], "ended_at": "-86400s", "duration_seconds": 0 }
+    ]
+  },
+  "/api/f/predictions/": {
+    "current": {
+      "id": 3, "status": "open", "question": "Will gary win this round?", "ends_at": "+75s", "total": 48250, "bettors": 37, "winner": null,
+      "outcomes": [
+        { "n": 1, "title": "Yes, easy dub", "total": 30250, "pct": 63, "bettors": 21, "ratio": "1:1.6" },
+        { "n": 2, "title": "No, he's throwing", "total": 18000, "pct": 37, "bettors": 16, "ratio": "1:2.7" }
+      ]
+    },
+    "settings": { "min_bet": 10, "max_bet": 0 },
+    "history": [
+      { "status": "resolved", "question": "Top 3 this game?", "outcomes": ["Yes", "No"], "winning_outcome": 1, "ended_at": "-5400s",
+        "result": { "total": 12000, "winners": 9, "biggest": { "username": "kickfan99", "profit": 3400 } } },
+      { "status": "cancelled", "question": "Will chat behave?", "outcomes": ["Yes", "No"], "ended_at": "-9000s", "result": { "total": 800 } }
+    ]
+  },
+  "/api/f/giveaways/state": {
+    "current": {
+      "id": 9, "status": "drawing", "prize": "$50 Steam gift card", "prize_points": 5000, "entries": 1284, "entry_cost": 100,
+      "subs_only": false, "num_winners": 2, "claim_seconds": 60, "ends_at": null,
+      "winners": [
+        { "id": 1, "username": "xXSuperLongUsername2024Xx", "status": "pending", "claim_ends_at": "+48s" },
+        { "id": 2, "username": "mia_plays", "status": "claimed" }
+      ]
+    },
+    "history": [
+      { "id": 8, "created_at": "-86400s", "prize": "Discord Nitro", "entries": 211, "status": "ended", "winners": [{ "username": "tomtom", "status": "claimed" }] },
+      { "id": 7, "created_at": "-172800s", "prize": "Signed mousepad", "entries": 0, "status": "cancelled", "winners": [] }
+    ]
+  },
+  "/api/f/giveaways/entries": {
+    "total": 1284,
+    "entries": [
+      { "username": "xXSuperLongUsername2024Xx", "cost": 100, "refunded": false, "created_at": "-200s" },
+      { "username": "mia_plays", "cost": 100, "refunded": false, "created_at": "-260s" },
+      { "username": "neverseenbetter", "cost": 0, "refunded": false, "created_at": "-300s" }
+    ]
+  },
+  "/api/f/games/state": {
+    "settings": {
+      "gamble_enabled": true, "gamble_win_chance": 45, "gamble_min_bet": 10, "gamble_max_bet": 50000, "gamble_cooldown_seconds": 30, "gamble_big_win": 10000,
+      "duel_enabled": true, "duel_min_bet": 10, "duel_max_bet": 0, "duel_seconds": 60,
+      "give_enabled": true, "give_min": 10, "give_cooldown_seconds": 10,
+      "trivia_reward": 500, "trivia_seconds": 45, "word_reward": 300, "word_seconds": 30
+    },
+    "round": { "id": 12, "kind": "trivia", "mode": "random", "status": "open", "prompt": "What is the capital of Australia?", "answer": "Canberra", "answers": ["Canberra", "canberra city"], "reward": 500, "ends_at": "+38s" },
+    "stats": { "gamble_won": 1234567, "gamble_lost": 98000, "gamble_count": 342, "duels": 18, "gives": 7, "give_points": 4500, "rounds": 11 },
+    "duels": [{ "challenger_name": "tomtom", "target_name": "xXSuperLongUsername2024Xx", "amount": 5000 }],
+    "log": [
+      { "created_at": "-20s", "kind": "gamble", "username": "xXSuperLongUsername2024Xx", "amount": 50000, "won": true, "net": 50000, "detail": { "roll": 87 } },
+      { "created_at": "-60s", "kind": "duel", "username": "mia_plays", "other_username": "tomtom", "amount": 1000, "won": true, "net": 1000, "detail": {} },
+      { "created_at": "-90s", "kind": "give", "username": "kickfan99", "other_username": "mia_plays", "amount": 250, "net": -250, "detail": {} },
+      { "created_at": "-200s", "kind": "trivia", "username": "neverseenbetter", "won": true, "net": 500, "detail": { "answer": "Jupiter" } },
+      { "created_at": "-400s", "kind": "word", "username": null, "won": false, "net": 0, "detail": { "answer": "kangaroo", "reason": "timeout" } },
+      { "created_at": "-500s", "kind": "gamble", "username": "tomtom", "amount": 1000, "won": false, "net": -1000, "detail": { "roll": 12 } }
+    ]
+  },
+  "/api/f/daily/state": {
+    "stats": {
+      "claims_today": 214, "avg_streak_today": "6.4", "active_streaks": 389, "points_today": 1234567,
+      "top_current": [
+        { "username": "xXSuperLongUsername2024Xx", "streak": 142, "shields": 2, "claimed_today": true },
+        { "username": "mia_plays", "streak": 61, "shields": 0, "claimed_today": false },
+        { "username": "kickfan99", "streak": 12, "shields": 1, "claimed_today": true }
+      ],
+      "leaderboard": [
+        { "username": "xXSuperLongUsername2024Xx", "best": 142, "streak": 142, "total_claims": 300 },
+        { "username": "oldtimer", "best": 99, "streak": 0, "total_claims": 180 },
+        { "username": "mia_plays", "best": 61, "streak": 61, "total_claims": 70 }
+      ]
+    },
+    "settings": {
+      "enabled": true, "base_reward": 100, "streak_bonus": 10, "streak_cap": 30, "min_messages": 1,
+      "milestones": [{ "day": 7, "bonus": 500 }, { "day": 30, "bonus": 2500 }, { "day": 100, "bonus": 10000 }],
+      "live_only": true, "skip_empty_days": true, "shield_enabled": true, "shield_price": 2000, "shield_max": 3,
+      "nudge_enabled": true, "nudge_min_streak": 5, "best_card_min": 10, "overlay_pill": true
+    }
+  },
+  "/api/f/daily/lookup": {
+    "viewer": {
+      "kick_user_id": 1, "username": "xXSuperLongUsername2024Xx", "is_blocked": false, "active_streak": 142, "streak": 142, "best": 142,
+      "shields": 2, "shield_max": 3, "claimed_today": true, "fate": "ok", "messages_today": 54, "min_messages": 1,
+      "total_claims": 300, "total_points": 1234567, "last_claim_day": "2026-12-12"
+    }
+  },
+  "/api/f/leaderboard/state": {
+    "settings": { "show_seconds": 20, "auto_show_minutes": 30, "auto_show_board": "week", "announce_rankups": true, "prizes_enabled": true, "prize_1": 10000, "prize_2": 5000, "prize_3": 2500 },
+    "showing": { "board": "week", "until": "+15s" },
+    "tiers": [
+      { "name": "Rookie", "emoji": "🌱", "min_points": 0 }, { "name": "Bronze", "emoji": "🥉", "min_points": 1000 },
+      { "name": "Silver", "emoji": "🥈", "min_points": 5000 }, { "name": "Gold", "emoji": "🥇", "min_points": 15000 },
+      { "name": "Legend", "emoji": "👑", "min_points": 250000 }
+    ],
+    "last_week": {
+      "from": "2026-11-30", "to": "2026-12-06", "paid": null,
+      "top": [{ "username": "xXSuperLongUsername2024Xx", "points": 1234567 }, { "username": "mia_plays", "points": 18200 }, { "username": "kickfan99", "points": 9100 }]
+    }
+  },
+  "/api/f/leaderboard/board": {
+    "board": "week", "from": "2026-12-07", "to": "2026-12-13",
+    "rows": [
+      { "rank": 1, "username": "xXSuperLongUsername2024Xx", "emoji": "👑", "tier": "Legend", "points": 1234567, "messages": 18234 },
+      { "rank": 2, "username": "mia_plays", "emoji": "🥇", "tier": "Gold", "points": 18200, "messages": 912 },
+      { "rank": 3, "username": "kickfan99", "emoji": "🥈", "tier": "Silver", "points": 9100, "messages": 455 },
+      { "rank": 4, "username": "neverseenbetter", "emoji": "🥉", "tier": "Bronze", "points": 4120, "messages": 301 },
+      { "rank": 5, "username": "tomtom", "emoji": "🌱", "tier": "Rookie", "points": 120, "messages": 12 }
+    ]
+  },
+  "/api/f/leaderboard/home": {
+    "top": [
+      { "username": "xXSuperLongUsername2024Xx", "emoji": "👑", "points": 1234567 },
+      { "username": "mia_plays", "emoji": "🥇", "points": 18200 },
+      { "username": "kickfan99", "emoji": "🥈", "points": 9100 }
+    ],
+    "showing": null, "show_seconds": 20
+  },
+  "/api/f/hype/state": {
+    "status": {
+      "enabled": true, "only_live": true, "is_live": true, "active": true, "level": 3, "max_level": 5, "pct": 72,
+      "now": "+0s", "started_at": "-260s", "peak_level": 3, "points_paid": 45000, "max_ends_at": "+1340s",
+      "cooldown_until": null, "start_threshold": 100,
+      "boost": { "multiplier": 2, "until": "+540s", "reason": "Hype level 2" }
+    },
+    "config": {
+      "enabled": true, "only_live": true, "announce_start": true, "pts_message": 1, "message_cooldown_seconds": 10, "pts_command": 2,
+      "pts_follow": 5, "pts_sub": 50, "pts_gift": 50, "kicks_per_point": 10, "start_threshold": 100, "min_messages": 2, "reward_window_seconds": 300,
+      "goals": [100, 200, 350, 500, 800], "reward_points": [100, 200, 300, 500, 1000], "boost_multiplier": [1, 1, 1.5, 2, 3], "boost_minutes": [0, 0, 5, 10, 15],
+      "decay_delay_seconds": 30, "decay_percent": 5, "decay_interval_seconds": 10, "max_session_seconds": 1800, "cooldown_seconds": 300
+    },
+    "history": [
+      { "started_at": "-260s", "peak_level": 3, "duration_seconds": 260, "status": "active", "points_paid": 45000,
+        "levels": [{ "level": 1, "points_each": 100, "viewers": 150, "boost_applied": false }, { "level": 2, "points_each": 200, "viewers": 0 }, { "level": 3, "points_each": 300, "viewers": 0, "boost_applied": true, "boost_multiplier": 1.5, "boost_minutes": 5 }] },
+      { "started_at": "-86400s", "peak_level": 5, "duration_seconds": 1800, "status": "ended", "end_reason": "time limit", "points_paid": 1234567, "levels": [] },
+      { "started_at": "-172800s", "peak_level": 0, "duration_seconds": 45, "status": "ended", "end_reason": "drained", "points_paid": 0, "levels": [] }
+    ]
+  }
+}

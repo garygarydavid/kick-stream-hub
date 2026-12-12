@@ -43,8 +43,8 @@
   function showingText(showing) {
     if (!showing) return `<span class="muted">Nothing from the leaderboard is on stream right now.</span>`;
     const left = H.secondsLeft(showing.until);
-    return `<span class="ok">On stream now:</span> <b>${H.esc(boardName(showing.board))}</b>
-      · <span class="lb-clock" data-until="${H.esc(showing.until)}">${H.clock(left)}</span> left`;
+    return `<span class="hub-tag on-stream"><span class="hub-dot" style="background:var(--hub-green)"></span>On stream</span> <b>${H.esc(boardName(showing.board))}</b>
+      · <b class="lb-clock hub-num" data-until="${H.esc(showing.until)}">${H.clock(left)}</b> left`;
   }
 
   function updateClocks() {
@@ -94,13 +94,13 @@
       const range = r.from ? `<p class="muted">${H.esc(r.from)} to ${H.esc(r.to)} (weeks start on Monday)</p>` : `<p class="muted">Current points balance (same as <code>!top</code>).</p>`;
       const rows = r.rows || [];
       box.innerHTML = range + (rows.length
-        ? `<div style="overflow-x:auto"><table>
+        ? `<div class="table-wrap"><table>
             <thead><tr><th>#</th><th>Viewer</th><th>Rank</th><th>${isMsgs ? "Messages" : "Points"}</th>${r.from ? `<th>${isMsgs ? "Points" : "Messages"}</th>` : ""}</tr></thead>
             <tbody>${rows.map((x) => `<tr>
-              <td>${MEDALS[x.rank - 1] || x.rank}</td>
+              <td class="lb-rank">${MEDALS[x.rank - 1] || x.rank}</td>
               <td><b>${H.esc(x.username)}</b></td>
               <td>${H.esc(x.emoji || "")} ${H.esc(x.tier || "")}</td>
-              <td>${H.fmt(isMsgs ? x.messages : x.points)}</td>
+              <td><b>${H.fmt(isMsgs ? x.messages : x.points)}</b></td>
               ${r.from ? `<td class="muted">${H.fmt(isMsgs ? x.points : x.messages)}</td>` : ""}
             </tr>`).join("")}</tbody></table></div>`
         : `<p class="muted">Nobody on this board yet.</p>`);
@@ -178,8 +178,8 @@
     section.innerHTML = `
       <div class="grid">
         <div class="card wide">
-          <h2>Leaderboards</h2>
-          <div class="row" id="lb-switch">
+          <h2>🏆 Leaderboards</h2>
+          <div class="row lb-switch" id="lb-switch">
             ${BOARDS.map(([k, t]) => `<button type="button" class="small ${k === board ? "" : "ghost"}" data-board="${k}">${t}</button>`).join("")}
           </div>
           <div id="lb-board"><p class="muted">Loading...</p></div>
@@ -190,7 +190,7 @@
         </div>
 
         <div class="card">
-          <h2>Show on stream</h2>
+          <h2>📺 Show on stream</h2>
           <p id="lb-showing"></p>
           <div class="row">
             ${SHOW.map(([k, t]) => `<button type="button" class="small" data-show="${k}">${t}</button>`).join("")}
@@ -211,13 +211,13 @@
         </div>
 
         <div class="card">
-          <h2>Weekly prizes</h2>
+          <h2>🎁 Weekly prizes</h2>
           <form id="lb-prize-form" autocomplete="off">
             <label class="check"><input type="checkbox" name="prizes_enabled" /> Give prizes to last week's top 3</label>
-            <div class="row tight">
-              <label style="flex:1;margin:0">🥇 1st<input name="prize_1" type="number" min="0" max="10000000" /></label>
-              <label style="flex:1;margin:0">🥈 2nd<input name="prize_2" type="number" min="0" max="10000000" /></label>
-              <label style="flex:1;margin:0">🥉 3rd<input name="prize_3" type="number" min="0" max="10000000" /></label>
+            <div class="row lb-prizes">
+              <label class="field-grow">🥇 1st<input name="prize_1" type="number" min="0" max="10000000" /></label>
+              <label class="field-grow">🥈 2nd<input name="prize_2" type="number" min="0" max="10000000" /></label>
+              <label class="field-grow">🥉 3rd<input name="prize_3" type="number" min="0" max="10000000" /></label>
             </div>
             <div class="row"><button type="submit" class="ghost">Save prizes</button></div>
           </form>
@@ -227,9 +227,9 @@
         </div>
 
         <div class="card wide">
-          <h2>Ranks</h2>
+          <h2>⭐ Ranks</h2>
           <p class="muted">Viewers rank up from the total points they ever earned. The first rank must start at 0.</p>
-          <div style="overflow-x:auto"><table>
+          <div class="table-wrap"><table>
             <thead><tr><th>Emoji</th><th>Name</th><th>Points needed</th><th></th></tr></thead>
             <tbody id="lb-tiers"></tbody>
           </table></div>
@@ -240,7 +240,15 @@
           </div>
           <p class="muted">Saving doesn't announce anything: everyone just keeps the rank their points give them.</p>
         </div>
-      </div>`;
+      </div>
+      <style>
+        .lb-rank { font-size: 1.15rem; width: 2.5rem; font-weight: 800; }
+        .lb-switch { gap: .35rem; }
+        .lb-prizes .field-grow { flex-basis: 90px; }
+        #lb-showing { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
+        #lb-prize-info ul, .lb-live-list { list-style: none; padding: 0; }
+        #lb-prize-info li { padding: .3rem 0; }
+      </style>`;
 
     section.querySelector("#lb-switch").addEventListener("click", (e) => {
       const b = e.target.dataset.board;
@@ -348,11 +356,11 @@
     const top = home.top || [];
     const onStream = st && st.board && H.secondsLeft(st.board.until) > 0 ? { board: st.board.board, until: st.board.until } : home.showing;
     card.innerHTML = `
-      <h2>🏆 Top this week</h2>
+      <div class="live-head"><span class="hub-tag gold">🏆 Top this week</span></div>
       ${top.length
-        ? `<ol style="margin:.25rem 0;padding-left:1.4rem">${top.map((r) => `<li><b>${H.esc(r.username)}</b> ${H.esc(r.emoji || "")} <span class="muted">${H.fmt(r.points)} pts</span></li>`).join("")}</ol>`
-        : `<p class="muted">Nobody yet this week.</p>`}
-      <p>${showingText(onStream)}</p>
+        ? `<ol class="lb-live-list">${top.map((r, i) => `<li><span class="medal">${MEDALS[i] || i + 1}</span><b>${H.esc(r.username)}</b> ${H.esc(r.emoji || "")} <span class="muted">${H.fmt(r.points)} pts</span></li>`).join("")}</ol>`
+        : `<p class="live-sub">Nobody yet this week.</p>`}
+      <p class="live-line lb-live-showing">${showingText(onStream)}</p>
       <div class="row">
         <button class="small" data-lb-live="show">Show on stream</button>
         ${onStream ? `<button class="small ghost" data-lb-live="hide">Hide</button>` : ""}
