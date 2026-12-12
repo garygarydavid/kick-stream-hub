@@ -10,7 +10,7 @@ Two AI tools work on this repo. To avoid overwriting each other:
 
 | Task | Owner | Status |
 |---|---|---|
-| Custom chat commands (dashboard tab + !addcom/!editcom/!delcom for mods), migration 015 | Claude | in progress on `main` |
+| Custom chat commands (dashboard tab + !addcom/!editcom/!delcom for mods), migration 015 | Claude | done on `main` (migration 015 needs gary OK) |
 | Overlay redesign v2 "Broadcast" (see `dev/DESIGN.md` on branch `overlay-v2`). Done: theme, TTS card, polls. Left: predictions, giveaways, games, daily, leaderboard, hype, then dashboard to match | Claude after 3:50 PM ET unless claimed | branch `overlay-v2` |
 
 Applied migrations: 001-013. Written, not applied (gary declined): 014. Next free: 016 (015 = custom commands).
