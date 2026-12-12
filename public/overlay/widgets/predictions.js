@@ -102,7 +102,7 @@
     el.innerHTML = `<section class="v-panel v-rule-left pred-card${tone ? ` ${tone}` : ""}${done ? " pred-done" : ""}">
       <header class="v-head">
         <b class="v-tab">${tab}</b>
-        <span class="v-meta">${pad2(s.id)} · ${n} outcomes</span>
+        <span class="v-meta">${pad2(s.id)}</span>
         <span class="v-spacer"></span>
         ${right}
       </header>
