@@ -68,19 +68,37 @@ async function call(path, opts = {}) {
   }
 }
 
+// ---------- TTS card (presentation only) ----------
+let ttsLeaveTimer = null;
 function show(item) {
+  const card = $("tts");
   $("tts-user").textContent = item.username;
-  $("tts-voice").textContent = item.voice;
+  $("tts-voice").textContent = item.voice || "";
   $("tts-text").textContent = item.text;
-  // Presentation only: smaller font for long messages so they still fit.
+  card.classList.toggle("no-voice", !item.voice);
+  // Smaller type for long messages so they still fit.
   const len = String(item.text || "").length;
-  $("tts").classList.toggle("tts-long", len > 150 && len <= 300);
-  $("tts").classList.toggle("tts-xl", len > 300);
-  $("tts").classList.add("show");
+  card.classList.toggle("tts-long", len > 120 && len <= 300);
+  card.classList.toggle("tts-xl", len > 300);
+  // Every message is new: restart the wipe-in (remove, force a reflow, add back).
+  clearTimeout(ttsLeaveTimer);
+  card.classList.remove("show", "leave");
+  void card.offsetWidth;
+  card.classList.add("show");
 }
 function hide() {
-  $("tts").classList.remove("show");
+  const card = $("tts");
+  card.classList.remove("playing");
+  if (!card.classList.contains("show")) return;
+  // Reverse wipe, then fully hidden (visibility) once it has played.
+  card.classList.remove("show");
+  card.classList.add("leave");
+  clearTimeout(ttsLeaveTimer);
+  ttsLeaveTimer = setTimeout(() => card.classList.remove("leave"), 260);
 }
+// The audio meter in the TTS tab moves only while sound is actually coming out.
+audio.addEventListener("playing", () => current && $("tts").classList.add("playing"));
+for (const ev of ["pause", "waiting", "ended", "emptied", "error"]) audio.addEventListener(ev, () => $("tts").classList.remove("playing"));
 
 /** Stops whatever is playing and forgets it. Returns the item that was playing (or null). */
 function stopCurrent() {
@@ -182,8 +200,9 @@ audio.addEventListener("error", () => current && !soundLocked && audio.getAttrib
  *  - render: draw `state` into `el` (state is null when there is nothing to show; the core hides el).
  *    Called on load, every time the server pushes a new state and on every backup refresh (~20 s), so clear
  *    your own timers at the top of render. Keep them in el.dataset/el._x or closures.
- *  helpers: { esc, fmt, now(), secondsLeft(iso), clock(sec), tick() }
+ *  helpers: { esc, fmt, now(), secondsLeft(iso), clock(sec), tick(), enter(node, fresh), countUp(el, to, opts), wipeOut(el, done) }
  *    now() is server time in ms (the OBS PC's clock may be off): compare server timestamps with it, not Date.now().
+ *  Look and motion: v2 "Broadcast" system, see dev/DESIGN.md.
  */
 const widgets = {};
 let tickPending = false;
@@ -194,6 +213,79 @@ const helpers = {
   now: () => Date.now() + serverOffset,
   secondsLeft: (iso) => Math.max(0, Math.round((new Date(iso).getTime() - helpers.now()) / 1000)),
   clock: (sec) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`,
+  /**
+   * Presentation: ticks the number in `el` up (or down) to `to` over 400 ms, formatted like fmt().
+   * opts: { from (default: the number currently in el), suffix ("%"), ms (400) }.
+   * The final value is always written, even if animation frames never come (hidden OBS source).
+   */
+  countUp(el, to, opts = {}) {
+    if (!el) return;
+    const suffix = opts.suffix || "";
+    const ms = opts.ms ?? 400;
+    const end = Number(to) || 0;
+    const parsed = Number(String(el.textContent).replace(/[^0-9.-]/g, ""));
+    const from = opts.from != null ? Number(opts.from) || 0 : Number.isFinite(parsed) ? parsed : end;
+    const put = (v) => (el.textContent = helpers.fmt(Math.round(v)) + suffix);
+    if (el._countUp) {
+      cancelAnimationFrame(el._countUp.raf);
+      clearTimeout(el._countUp.timer);
+    }
+    if (from === end || ms <= 0) return put(end);
+    const t0 = performance.now();
+    const state = {};
+    el._countUp = state;
+    const frame = (t) => {
+      const k = Math.min(1, (t - t0) / ms);
+      put(from + (end - from) * (1 - Math.pow(1 - k, 3))); // ease-out cubic
+      if (k < 1) state.raf = requestAnimationFrame(frame);
+    };
+    put(from);
+    state.raf = requestAnimationFrame(frame);
+    state.timer = setTimeout(() => {
+      cancelAnimationFrame(state.raf);
+      put(end);
+    }, ms + 80);
+  },
+  /**
+   * Presentation: the v2 entrance. Call right after you put the new markup in, with your own "fresh" flag
+   * (true only when this thing is new on screen, never for a refresh of the same data).
+   *  - fresh: adds `cls` (default "v-enter") to `node` and remembers when it started.
+   *  - not fresh, but a refresh re-rendered the markup while that entrance was still running (the resync
+   *    right after load does this): adds `cls` again with --v-elapsed so it continues instead of restarting
+   *    or being cut off.
+   * Returns true when a new entrance started.
+   */
+  enter(node, fresh, cls = "v-enter") {
+    if (!node) return false;
+    const host = node.closest(".widget") || node.parentElement || node;
+    const mem = host._vEnter || (host._vEnter = {});
+    const now = performance.now();
+    if (fresh) {
+      mem[cls] = now;
+      node.classList.add(cls);
+      return true;
+    }
+    const elapsed = mem[cls] == null ? Infinity : now - mem[cls];
+    if (elapsed < 1200) {
+      node.style.setProperty("--v-elapsed", `${Math.round(elapsed)}ms`);
+      node.classList.add(cls);
+    } else {
+      delete mem[cls];
+    }
+    return false;
+  },
+  /**
+   * Presentation: plays the v2 exit (reverse wipe) on every .v-panel inside `el`, then calls done().
+   * Returns a timer id: clearTimeout() it at the top of your render if a new state arrives meanwhile.
+   */
+  wipeOut(el, done) {
+    const panels = el ? el.querySelectorAll(".v-panel") : [];
+    panels.forEach((p) => {
+      p.classList.remove("v-enter");
+      p.classList.add("v-leave");
+    });
+    return setTimeout(() => done && done(), panels.length ? 240 : 0);
+  },
   /** Call when one of your countdowns hits zero: the server closes it and pushes the result. */
   tick() {
     // If a tick is already running, remember to run one more right after it (never drop a request).
@@ -218,12 +310,27 @@ const helpers = {
 function renderWidget(name, state) {
   const w = widgets[name];
   if (!w) return;
-  try {
-    w.render(w.el, state ?? null, helpers);
-    w.el.classList.toggle("visible", state !== null && state !== undefined);
-  } catch (e) {
-    console.error(`widget ${name} failed`, e);
+  const draw = (st) => {
+    try {
+      w.render(w.el, st ?? null, helpers);
+      w.el.classList.toggle("visible", st !== null && st !== undefined);
+    } catch (e) {
+      console.error(`widget ${name} failed`, e);
+    }
+  };
+  // Presentation: a v2 widget that is going away plays its exit wipe (~0.2 s) first. Anything that
+  // arrives meanwhile cancels the wait and draws right away.
+  clearTimeout(w.leaving);
+  w.leaving = null;
+  const gone = state === null || state === undefined;
+  if (gone && w.el.classList.contains("visible") && w.el.querySelector(".v-panel:not(.v-leave)")) {
+    w.leaving = helpers.wipeOut(w.el, () => {
+      w.leaving = null;
+      draw(null);
+    });
+    return;
   }
+  draw(state);
 }
 let statesLoading = false;
 async function loadWidgetStates() {

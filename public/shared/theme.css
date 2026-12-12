@@ -165,3 +165,275 @@
   40% { transform: scale(1.12); }
   100% { transform: scale(1); }
 }
+
+/* ==========================================================================================
+   v2 "Broadcast" (overlay). Everything below is prefixed --v- / .v-. The --hub-* tokens and
+   .hub-* classes above stay for the dashboard and for overlay widgets not yet migrated.
+   Guide for widget authors: dev/DESIGN.md
+   ========================================================================================== */
+@font-face { font-family: "Barlow Condensed"; src: url("/shared/fonts/barlow-condensed-600.woff2") format("woff2"); font-weight: 600; font-style: normal; font-display: block; }
+@font-face { font-family: "Barlow Condensed"; src: url("/shared/fonts/barlow-condensed-700.woff2") format("woff2"); font-weight: 700; font-style: normal; font-display: block; }
+@font-face { font-family: "Barlow Condensed"; src: url("/shared/fonts/barlow-condensed-800.woff2") format("woff2"); font-weight: 800; font-style: normal; font-display: block; }
+@font-face { font-family: "Barlow Condensed"; src: url("/shared/fonts/barlow-condensed-800-italic.woff2") format("woff2"); font-weight: 800; font-style: italic; font-display: block; }
+@font-face { font-family: "Inter Tight"; src: url("/shared/fonts/inter-tight.woff2") format("woff2"); font-weight: 100 900; font-style: normal; font-display: block; }
+@font-face { font-family: "JetBrains Mono"; src: url("/shared/fonts/jetbrains-mono.woff2") format("woff2"); font-weight: 100 800; font-style: normal; font-display: block; }
+
+:root {
+  /* Palette: flat. One block of signal per widget, max. */
+  --v-ink: #0d0d0c;            /* panel background */
+  --v-ink-2: #1a1a18;          /* inset areas, bar tracks, option boxes */
+  --v-rule: #2c2c29;           /* 1px lines */
+  --v-paper: #f1ede4;          /* main text, and the rare light emphasis block */
+  --v-mute: #8d897f;           /* secondary text */
+  --v-signal: #53fc18;         /* Kick green: live / open / active. Text on it is ink. */
+  --v-heat: #ff5b1f;           /* urgency, hype, last 10 s, losing side */
+  --v-gold: #d9b25f;           /* winner / #1 / rewards only */
+  --v-cool: #7aa7ff;           /* 4th outcome colour only */
+  --v-side-a: var(--v-signal);
+  --v-side-b: var(--v-heat);
+  --v-panel-bg: rgba(13, 13, 12, 0.97);
+
+  /* Type */
+  --v-display: "Barlow Condensed", "Arial Narrow", sans-serif;
+  --v-text: "Inter Tight", "Segoe UI", system-ui, sans-serif;
+  --v-mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
+  --v-fs-meta: 16px;
+  --v-fs-sm: 22px;
+  --v-fs-body: 28px;
+  --v-fs-title: 34px;
+  --v-fs-d1: 48px;
+  --v-fs-d2: 64px;
+  --v-fs-d3: 96px;
+
+  /* Shape and space (8px grid) */
+  --v-cut: 14px;               /* the 45° cut on every panel's top-right corner */
+  --v-pad: 24px;               /* panel inner padding, left/right */
+  --v-head-h: 40px;            /* header row height = tab height */
+  --v-accent-w: 3px;           /* left accent rule */
+
+  /* Motion */
+  --v-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --v-t-rule: 180ms;
+  --v-t-wipe: 260ms;
+  --v-t-out: 220ms;
+  --v-stagger: 40ms;
+}
+
+/* ---------- Panel: solid ink, cut top-right corner, accent rule on the left ----------
+   <section class="v-panel v-rule-left [heat|gold|paper|mute] [v-enter]"> ... </section>
+   The state class sets --v-accent, which the rule and the tab both use. */
+.v-panel {
+  --v-accent: var(--v-signal);
+  position: relative;
+  background: var(--v-panel-bg);
+  color: var(--v-paper);
+  font-family: var(--v-text);
+  font-weight: 500;
+  line-height: 1.25;
+  clip-path: polygon(0 0, calc(100% - var(--v-cut)) 0, 100% var(--v-cut), 100% 100%, 0 100%);
+  -webkit-font-smoothing: antialiased;
+}
+.v-panel.heat { --v-accent: var(--v-heat); }
+.v-panel.gold { --v-accent: var(--v-gold); }
+.v-panel.paper { --v-accent: var(--v-paper); }
+.v-panel.mute { --v-accent: var(--v-mute); }
+.v-rule-left::before {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: var(--v-accent-w);
+  background: var(--v-accent);
+  transform-origin: top;
+  pointer-events: none;
+}
+
+/* ---------- Header: tab + meta + clock on one baseline ----------
+   <header class="v-head"><b class="v-tab">Poll</b><span class="v-meta">01 · 4 options</span><span class="v-clock">1:34</span></header> */
+.v-head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  height: var(--v-head-h);
+  padding-right: var(--v-pad);
+  border-bottom: 1px solid var(--v-rule);
+  white-space: nowrap;
+}
+.v-tab {
+  flex: none;
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: -1px; /* sit on top of the header rule */
+  padding: 0 16px 0 var(--v-pad); /* label starts on the content edge */
+  background: var(--v-accent, var(--v-signal));
+  color: var(--v-ink);
+  font-family: var(--v-display);
+  font-weight: 700;
+  font-size: 24px;
+  line-height: 1;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.v-tab.signal { background: var(--v-signal); }
+.v-tab.heat { background: var(--v-heat); }
+.v-tab.gold { background: var(--v-gold); }
+.v-tab.paper { background: var(--v-paper); }
+.v-tab.mute { background: var(--v-mute); }
+.v-meta {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--v-mono);
+  font-weight: 500;
+  font-size: var(--v-fs-meta);
+  line-height: 1;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--v-mute);
+}
+.v-meta b { font-weight: 600; color: var(--v-paper); }
+.v-head .v-meta:first-of-type { flex: 0 1 auto; }
+.v-head .v-spacer { flex: 1 1 0; }
+.v-clock {
+  flex: none;
+  margin-left: auto;
+  font-family: var(--v-display);
+  font-weight: 700;
+  font-size: 30px;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  font-variant-numeric: tabular-nums;
+  text-transform: uppercase;
+  color: var(--v-paper);
+  transition: color 0.2s linear;
+}
+.v-clock:empty { display: none; }
+.v-clock.urgent { color: var(--v-heat); }
+/* Mono label in front of a clock or number: <span class="v-meta">Closes in</span><span class="v-clock">0:09</span> */
+.v-head .v-meta + .v-clock { margin-left: 0; }
+
+/* ---------- Body pieces ---------- */
+.v-body { padding: 16px var(--v-pad) 0; }
+.v-title {
+  margin: 0;
+  font-family: var(--v-text);
+  font-weight: 650;
+  font-size: var(--v-fs-body);
+  line-height: 1.18;
+  letter-spacing: -0.01em;
+  color: var(--v-paper);
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+/* Display headline (big moments): Barlow Condensed uppercase */
+.v-display {
+  font-family: var(--v-display);
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+/* Rows: separated by 1px rules. Add style="--i:N" for the entrance stagger. */
+.v-row { position: relative; padding: 12px 0; border-top: 1px solid var(--v-rule); }
+.v-row:first-child { border-top: 0; }
+/* Footer row: mono labels left, total right */
+.v-foot {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  margin-top: 4px;
+  padding: 12px var(--v-pad);
+  border-top: 1px solid var(--v-rule);
+  white-space: nowrap;
+}
+.v-foot .v-spacer { flex: 1 1 0; }
+/* Numbers: tabular so they never jiggle */
+.v-num { font-variant-numeric: tabular-nums; font-feature-settings: "tnum"; }
+.v-big { font-family: var(--v-display); font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: 0.01em; }
+
+/* Bar: <div class="v-bar"><i style="width:40%"></i></div>. Fill paper, .lead signal, .heat, .gold. */
+.v-bar { position: relative; height: 6px; background: var(--v-ink-2); overflow: hidden; }
+.v-bar > i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  display: block;
+  background: var(--v-paper);
+  transition: width 500ms var(--v-ease);
+}
+.v-bar.lead > i { background: var(--v-signal); }
+.v-bar.heat > i { background: var(--v-heat); }
+.v-bar.gold > i { background: var(--v-gold); }
+.v-bar.mute > i { background: var(--v-mute); }
+
+/* Chat command chip: thin paper outline, no fill. <b class="v-key">!join</b> */
+.v-key {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--v-paper);
+  font-family: var(--v-mono);
+  font-weight: 600;
+  font-size: var(--v-fs-meta);
+  line-height: 1;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--v-paper);
+  white-space: nowrap;
+}
+/* Option number box (28px square). .lead = paper, .win = gold */
+.v-optno {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  background: var(--v-ink-2);
+  font-family: var(--v-mono);
+  font-weight: 600;
+  font-size: 15px;
+  line-height: 1;
+  color: var(--v-paper);
+}
+.v-optno.lead { background: var(--v-paper); color: var(--v-ink); }
+.v-optno.win { background: var(--v-gold); color: var(--v-ink); }
+/* Paper block: the single most important line of a widget (winner, result). Ink text. */
+.v-paper-block { background: var(--v-paper); color: var(--v-ink); }
+.v-paper-block .v-meta { color: var(--v-ink); opacity: 0.66; }
+/* Small geometric mark (■) instead of emoji */
+.v-mark { display: inline-block; width: 8px; height: 8px; background: currentColor; flex: none; }
+
+/* ---------- Motion ----------
+   Enter: helpers.enter(panel, fresh) adds .v-enter ONLY when the panel is new (and keeps a running entrance
+   going if a refresh re-renders mid-way, via --v-elapsed). Rule draws down, panel wipes in left→right,
+   .v-row / .v-stagger children (style="--i:N") stagger in. Exit: helpers.wipeOut(el, done) adds .v-leave. */
+.v-panel.v-enter { animation: v-wipe-in var(--v-t-wipe) var(--v-ease) calc(var(--v-t-rule) - 40ms - var(--v-elapsed, 0ms)) both; }
+.v-panel.v-enter.v-rule-left::before { animation: v-rule-draw var(--v-t-rule) var(--v-ease) calc(0ms - var(--v-elapsed, 0ms)) both; }
+.v-panel.v-enter .v-row,
+.v-panel.v-enter .v-stagger {
+  animation: v-row-in 240ms var(--v-ease) both;
+  animation-delay: calc(var(--v-t-rule) + 120ms + var(--i, 0) * var(--v-stagger) - var(--v-elapsed, 0ms));
+}
+.v-panel.v-leave { animation: v-wipe-out var(--v-t-out) cubic-bezier(0.4, 0, 0.8, 0.2) both; pointer-events: none; }
+/* A value that changed: its background flashes ink-2 and back. */
+.v-flash { animation: v-flash 600ms linear; }
+
+@keyframes v-rule-draw { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+@keyframes v-wipe-in {
+  from { clip-path: polygon(0 0, var(--v-accent-w) 0, var(--v-accent-w) 0, var(--v-accent-w) 100%, 0 100%); }
+  to { clip-path: polygon(0 0, calc(100% - var(--v-cut)) 0, 100% var(--v-cut), 100% 100%, 0 100%); }
+}
+@keyframes v-wipe-out {
+  from { clip-path: polygon(0 0, calc(100% - var(--v-cut)) 0, 100% var(--v-cut), 100% 100%, 0 100%); }
+  to { clip-path: polygon(0 0, 0 0, 0 0, 0 100%, 0 100%); }
+}
+@keyframes v-row-in { from { opacity: 0; transform: translateX(-8px); } to { opacity: 1; transform: none; } }
+@keyframes v-flash { 0%, 100% { background-color: transparent; } 20% { background-color: var(--v-ink-2); } }
+/* The only infinite animation allowed: the TTS audio meter while audio is playing. */
+@keyframes v-meter { 0% { transform: scaleY(0.25); } 50% { transform: scaleY(1); } 100% { transform: scaleY(0.45); } }
