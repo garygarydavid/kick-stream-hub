@@ -49,6 +49,7 @@ const SHOTS = {
   daily: { tab: "daily", then: async (page) => { await page.fill("#daily-lookup input[name=name]", "xXSuperLongUsername2024Xx"); await page.click("#daily-lookup button[type=submit]"); } },
   leaderboard: { tab: "leaderboard" },
   hype: { tab: "hype" },
+  custom: { tab: "custom" },
   // Flow check: fill in the Home quick poll and press Start. Run with POSTS=1 to print what was sent.
   "home-poll-start": {
     tab: "home",
