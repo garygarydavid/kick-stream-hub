@@ -1,6 +1,6 @@
 // daily overlay widget: short celebration cards for streak milestones and new best streaks
-// (one after another, ~8 s each), plus a small "Daily claims today" pill while live.
-// Uses window.HubOverlay.register (see overlay.js).
+// (one after another, ~8 s each), plus a small "claims today" strip while live.
+// Uses window.HubOverlay.register (see overlay.js). Look: v2 "Broadcast" (dev/DESIGN.md).
 (function () {
   const CARD_MS = 8000;
   const firstSeen = {}; // event id -> when this overlay first saw it (guards against clock drift)
@@ -31,27 +31,30 @@
       });
   }
 
+  // Entrance per element (card id / pill), timed here so one never replays or cuts the other's entrance.
+  const enterAt = {};
+  function enterOwn(node, key, fresh) {
+    if (!node) return;
+    if (fresh || enterAt[key] == null) enterAt[key] = performance.now();
+    const elapsed = performance.now() - enterAt[key];
+    if (elapsed >= 1200) return;
+    node.style.setProperty("--v-elapsed", `${Math.round(elapsed)}ms`);
+    node.classList.add("v-enter");
+  }
+
   function cardHtml(e, h) {
-    if (e.kind === "milestone") {
-      return `<div class="hub-card hot daily-card daily-milestone">
-        <div class="daily-flame"><span>🔥</span></div>
-        <div class="daily-body">
-          <div class="daily-tags"><span class="hub-tag pink">Streak milestone</span></div>
-          <h3><span class="hub-num">${h.fmt(e.streak)}</span>-DAY STREAK!</h3>
-          <div class="daily-user">${h.esc(e.user)}</div>
-          <div class="daily-reward">+<span class="hub-num">${h.fmt(e.reward)}</span> points <span class="daily-bonus">incl. ${h.fmt(e.bonus)} bonus</span></div>
-        </div>
-      </div>`;
-    }
-    return `<div class="hub-card gold daily-card daily-best">
-      <div class="daily-flame"><span>🏆</span></div>
-      <div class="daily-body">
-        <div class="daily-tags"><span class="hub-tag gold">New record</span></div>
-        <h3>NEW BEST STREAK!</h3>
-        <div class="daily-user">${h.esc(e.user)}</div>
-        <div class="daily-reward"><span class="hub-num">${h.fmt(e.streak)}</span> days in a row!</div>
+    const best = e.kind !== "milestone";
+    const foot = best
+      ? `<span class="v-meta">Personal best</span>`
+      : `<b class="v-big daily-pts">+${h.fmt(e.reward)}</b><span class="v-meta">pts</span>${e.bonus ? `<span class="v-spacer"></span><span class="v-meta daily-bonus">Incl. <b>${h.fmt(e.bonus)}</b> bonus</span>` : ""}`;
+    return `<section class="v-panel v-rule-left ${best ? "gold daily-best" : "heat daily-milestone"} daily-card">
+      <header class="v-head"><b class="v-tab">${best ? "Record" : "Streak"}</b><span class="v-meta">${best ? "New best streak" : "Milestone"}</span></header>
+      <div class="v-body daily-body">
+        <b class="daily-n v-big v-stagger" style="--i:0">${h.fmt(e.streak)}</b>
+        <div class="daily-who v-stagger" style="--i:1"><span class="v-meta">Day streak</span><span class="daily-user">${h.esc(e.user)}</span></div>
       </div>
-    </div>`;
+      <footer class="v-foot v-stagger" style="--i:2">${foot}</footer>
+    </section>`;
   }
 
   function render(el, state, h) {
@@ -70,7 +73,7 @@
 
     if (current) {
       el.insertAdjacentHTML("beforeend", cardHtml(current.e, h));
-      if (current.e.id === shownCardId) el.lastElementChild.classList.add("daily-still");
+      enterOwn(el.lastElementChild, `c${current.e.id}`, current.e.id !== shownCardId);
     }
     shownCardId = current ? current.e.id : null;
     const pill = state.pill && state.live && state.claims_today > 0;
@@ -79,8 +82,19 @@
       const bump = still && shownClaims !== state.claims_today;
       el.insertAdjacentHTML(
         "beforeend",
-        `<div class="daily-pill${still ? " daily-still" : ""}${bump ? " daily-bump" : ""}"><span class="daily-pill-icon">🔥</span><span class="daily-pill-label">Daily claims today</span><b class="hub-num">${h.fmt(state.claims_today)}</b><span class="daily-pill-cmd">type <b class="ov-cmd">!daily</b></span></div>`,
+        `<section class="v-panel v-rule-left daily-pill"><header class="v-head">
+          <b class="v-tab">Daily</b><span class="v-meta daily-pill-label">Claims today</span>
+          <b class="v-big daily-pill-n">${h.fmt(state.claims_today)}</b>
+          <span class="v-spacer"></span><b class="v-key">!daily</b>
+        </header></section>`,
       );
+      const pillEl = el.lastElementChild;
+      enterOwn(pillEl, "pill", !still);
+      if (bump) {
+        const n = pillEl.querySelector(".daily-pill-n");
+        h.countUp(n, Number(state.claims_today) || 0, { from: Number(shownClaims) || 0 });
+        n.classList.add("v-flash");
+      }
     }
     shownClaims = pill ? state.claims_today : null;
     // Redraw when the current card ends or the next one starts.
