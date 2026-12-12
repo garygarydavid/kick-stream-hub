@@ -230,7 +230,7 @@
         </form>
         <div class="card wide">
           <h2 id="gw-entries-title">Entries</h2>
-          <div class="row"><input id="gw-search" placeholder="Search a name" style="max-width:340px" />
+          <div class="row"><input id="gw-search" type="search" placeholder="Search a name" aria-label="Search entries" autocomplete="off" autocapitalize="off" spellcheck="false" style="max-width:340px" />
             <span id="gw-entries-count" class="muted"></span>
             <button class="small ghost hidden" id="gw-back">Back to current</button></div>
           <div class="table-wrap"><table><thead><tr><th>Viewer</th><th>Paid</th><th>Joined</th></tr></thead><tbody id="gw-entries"></tbody></table></div>
@@ -319,8 +319,8 @@
     id: "giveaways",
     title: "Giveaways",
     init,
-    show() {
-      viewId = null;
+    show(opts) {
+      if (!(opts && opts.resume)) viewId = null;
       refresh();
       clearInterval(refreshTimer);
       clearInterval(clockTimer);

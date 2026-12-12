@@ -43,7 +43,7 @@
         return;
       }
       // Server clock offset, so countdowns and the drain match the server.
-      const offset = (state.now ? new Date(state.now).getTime() : Date.now()) - Date.now();
+      const offset = (state.now ? new Date(state.now).getTime() : h.now()) - Date.now();
       const now = () => Date.now() + offset;
       const left = (iso) => Math.max(0, Math.round((new Date(iso).getTime() - now()) / 1000));
 
@@ -89,13 +89,14 @@
           if (lu.boost_applied && lu.boost_multiplier > 1) bits.push(`${boostLabel(lu.boost_multiplier)} for ${lu.boost_minutes} min`);
           celebration = {
             key,
-            until: Date.now() + CELEBRATE_MS,
+            until: now() + CELEBRATE_MS, // server time, like everything else here
             html: `<div class="hype-cele-title">${lu.level >= max ? "MAX HYPE!" : `LEVEL ${h.esc(lu.level)}!`}</div>
                    ${bits.length ? `<div class="hype-cele-sub">${bits.map(h.esc).join(" · ")}</div>` : ""}`,
           };
         }
       }
-      const showCele = celebration && celebration.until > Date.now() && celebration.key.startsWith(`${state.session_id}:`);
+      const celeLeft = celebration ? celebration.until - now() : 0;
+      const showCele = celeLeft > 0 && celebration.key.startsWith(`${state.session_id}:`);
 
       let pips = "";
       for (let i = 1; i <= max; i++) pips += `<i class="hype-pip" data-lv="${i}"></i>`;
@@ -111,7 +112,7 @@
             </div>
             <div class="hype-bar"><div class="hype-fill"></div><div class="hype-bar-label"><span class="hype-flames"></span><span class="hype-pct hub-num"></span></div></div>
           </div>
-          ${showCele ? `<div class="hype-cele${celebration.shown ? " hype-cele-still" : ""}">${celebration.html}</div>` : ""}
+          ${showCele ? `<div class="hype-cele${celebration.shown ? " hype-cele-still" : ""}" style="--cele-out:${Math.max(0, Math.round(celeLeft) - 500)}ms">${celebration.html}</div>` : ""}
         </div>`;
       if (showCele) celebration.shown = true;
 

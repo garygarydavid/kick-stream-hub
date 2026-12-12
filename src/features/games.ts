@@ -135,9 +135,26 @@ async function closeExpired(ctx: BaseCtx): Promise<boolean> {
 
 // ---------- chat commands ----------
 
-async function gamble(ctx: ChatCtx, args: string[]): Promise<string | null> {
+/** Refusals go through the shared command cooldown, so spamming a game command can't flood chat. */
+async function cooldownOk(ctx: ChatCtx): Promise<boolean> {
+  if (ctx.isBroadcaster) return true;
+  const { data } = await ctx.sb.rpc("try_use_command", { p_user_id: ctx.userId, p_username: ctx.username });
+  return Boolean(data);
+}
+
+/** Runs a command; its reply is sent as is when it worked, and only outside the cooldown when it was refused. */
+async function quietRefusals(ctx: ChatCtx, run: () => Promise<{ ok: boolean; text: string | null }>): Promise<string | null> {
+  const r = await run();
+  if (!r.text) return null;
+  return r.ok || (await cooldownOk(ctx)) ? r.text : null;
+}
+
+type Reply = { ok: boolean; text: string | null };
+const refused = (text: string | null): Reply => ({ ok: false, text });
+
+async function gamble(ctx: ChatCtx, args: string[]): Promise<Reply> {
   const bet = parseBet(args[0]);
-  if (!bet) return `@${ctx.username} use !gamble <amount>, !gamble half or !gamble all`;
+  if (!bet) return refused(`@${ctx.username} use !gamble <amount>, !gamble half or !gamble all`);
   const r = await rpc<GambleResult>(ctx.sb, "games_gamble", {
     p_user_id: ctx.userId,
     p_username: ctx.username,
@@ -146,13 +163,13 @@ async function gamble(ctx: ChatCtx, args: string[]): Promise<string | null> {
     p_is_broadcaster: ctx.isBroadcaster,
   });
   if (r.ok && r.big) await push(ctx);
-  return gambleReply(ctx.username, r);
+  return { ok: Boolean(r.ok), text: gambleReply(ctx.username, r) };
 }
 
-async function duel(ctx: ChatCtx, args: string[]): Promise<string | null> {
+async function duel(ctx: ChatCtx, args: string[]): Promise<Reply> {
   const u = ctx.username;
   const parsed = parseTargetAmount(args);
-  if (!parsed) return `@${u} use !duel @name <amount>`;
+  if (!parsed) return refused(`@${u} use !duel @name <amount>`);
   const r = await rpc<any>(ctx.sb, "games_duel_challenge", {
     p_user_id: ctx.userId,
     p_username: u,
@@ -160,13 +177,17 @@ async function duel(ctx: ChatCtx, args: string[]): Promise<string | null> {
     p_amount: parsed.amount,
   });
   if (r.ok) {
-    return `@${r.target} ${u} challenges you to a duel for ${p(r.amount)} points! Type !accept or !decline (${r.seconds}s).`;
+    return { ok: true, text: `@${r.target} ${u} challenges you to a duel for ${p(r.amount)} points! Type !accept or !decline (${r.seconds}s).` };
   }
+  return refused(duelError(u, parsed.target, r));
+}
+
+function duelError(u: string, target: string, r: any): string | null {
   switch (r.error) {
     case "disabled":
       return `@${u} duels are turned off right now.`;
     case "no_target":
-      return `@${u} I haven't seen ${parsed.target} in chat yet.`;
+      return `@${u} I haven't seen ${target} in chat yet.`;
     case "self":
       return `@${u} you can't duel yourself.`;
     case "min":
@@ -186,17 +207,23 @@ async function duel(ctx: ChatCtx, args: string[]): Promise<string | null> {
   }
 }
 
-async function respond(ctx: ChatCtx, accept: boolean): Promise<string | null> {
+async function respond(ctx: ChatCtx, accept: boolean): Promise<Reply> {
   const u = ctx.username;
   const r = await rpc<any>(ctx.sb, "games_duel_respond", { p_user_id: ctx.userId, p_accept: accept });
   if (r.ok && r.accepted) {
     await push(ctx);
     await ctx.say(`Duel! ${r.winner} beat ${r.loser} and won ${p(r.amount)} points.`);
-    return null;
+    return { ok: true, text: null };
   }
   if (r.ok) {
-    return r.by_target ? `@${u} declined ${r.challenger}'s duel.` : `@${u} cancelled the duel with ${r.target}.`;
+    return { ok: true, text: r.by_target ? `@${u} declined ${r.challenger}'s duel.` : `@${u} cancelled the duel with ${r.target}.` };
   }
+  // A failed accept (someone ran short) also ends the duel, so both players must hear it.
+  if (r.error === "funds" || r.error === "challenger_funds") return { ok: true, text: respondError(u, r) };
+  return refused(respondError(u, r));
+}
+
+function respondError(u: string, r: any): string | null {
   switch (r.error) {
     case "none":
       return `@${u} you don't have a duel waiting.`;
@@ -209,10 +236,10 @@ async function respond(ctx: ChatCtx, accept: boolean): Promise<string | null> {
   }
 }
 
-async function give(ctx: ChatCtx, args: string[]): Promise<string | null> {
+async function give(ctx: ChatCtx, args: string[]): Promise<Reply> {
   const u = ctx.username;
   const parsed = parseTargetAmount(args);
-  if (!parsed) return `@${u} use !give @name <amount>`;
+  if (!parsed) return refused(`@${u} use !give @name <amount>`);
   const r = await rpc<any>(ctx.sb, "games_give", {
     p_user_id: ctx.userId,
     p_username: u,
@@ -220,12 +247,16 @@ async function give(ctx: ChatCtx, args: string[]): Promise<string | null> {
     p_amount: parsed.amount,
     p_is_broadcaster: ctx.isBroadcaster,
   });
-  if (r.ok) return `@${u} gave ${p(r.amount)} points to ${r.target}. You have ${p(r.points)} left.`;
+  if (r.ok) return { ok: true, text: `@${u} gave ${p(r.amount)} points to ${r.target}. You have ${p(r.points)} left.` };
+  return refused(giveError(u, parsed.target, r));
+}
+
+function giveError(u: string, target: string, r: any): string | null {
   switch (r.error) {
     case "disabled":
       return `@${u} giving points is turned off right now.`;
     case "no_target":
-      return `@${u} I haven't seen ${parsed.target} in chat yet.`;
+      return `@${u} I haven't seen ${target} in chat yet.`;
     case "self":
       return `@${u} you can't give points to yourself.`;
     case "min":
@@ -434,11 +465,11 @@ async function api(ctx: ApiCtx, method: string, subpath: string): Promise<Respon
 export const games: Feature = {
   name: "games",
   commands: [
-    { name: "gamble", aliases: ["roll"], help: "!gamble <amount|half|all>", run: (ctx, args) => gamble(ctx, args) },
-    { name: "duel", help: "!duel @name <amount>", run: (ctx, args) => duel(ctx, args) },
-    { name: "accept", run: (ctx) => respond(ctx, true) },
-    { name: "decline", run: (ctx) => respond(ctx, false) },
-    { name: "give", help: "!give @name <amount>", run: (ctx, args) => give(ctx, args) },
+    { name: "gamble", aliases: ["roll"], help: "!gamble <amount|half|all>", run: (ctx, args) => quietRefusals(ctx, () => gamble(ctx, args)) },
+    { name: "duel", help: "!duel @name <amount>", run: (ctx, args) => quietRefusals(ctx, () => duel(ctx, args)) },
+    { name: "accept", run: (ctx) => quietRefusals(ctx, () => respond(ctx, true)) },
+    { name: "decline", run: (ctx) => quietRefusals(ctx, () => respond(ctx, false)) },
+    { name: "give", help: "!give @name <amount>", run: (ctx, args) => quietRefusals(ctx, () => give(ctx, args)) },
   ],
   onChat,
   api,

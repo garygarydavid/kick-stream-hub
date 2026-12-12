@@ -15,6 +15,9 @@
 
   // Each card gets its own 8 s slot, starting when it happened or when the card before it ends.
   function schedule(events, now) {
+    // OBS keeps this page open for hours: forget old ids (numeric keys iterate in ascending order, oldest first).
+    const ids = Object.keys(firstSeen);
+    if (ids.length > 300) for (const id of ids.slice(0, ids.length - 150)) delete firstSeen[id];
     let prevEnd = 0;
     return events
       .slice()
@@ -60,7 +63,7 @@
       shownClaims = null;
       return;
     }
-    const now = Date.now();
+    const now = h.now(); // server time (the OBS clock may be off)
     const slots = schedule(state.events || [], now);
     const current = slots.find((s) => s.start <= now && now < s.end);
     const upcoming = slots.filter((s) => s.end > now).map((s) => (s.start > now ? s.start : s.end));

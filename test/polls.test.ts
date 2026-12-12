@@ -167,10 +167,22 @@ describe("polls feature wiring (mocked database)", async () => {
     expect(vote.aliases).toContain("v");
     const ok = fakeCtx({ poll_vote: { ok: true, poll_id: 3, changed: false } });
     expect(await vote.run(ok.ctx, ["1"], "1")).toBeNull();
-    const bad = fakeCtx({ poll_vote: { ok: false, error: "bad_option", options: 2 } });
+    const bad = fakeCtx({ poll_vote: { ok: false, error: "bad_option", options: 2 }, try_use_command: true });
     expect(await vote.run(bad.ctx, ["5"], "5")).toMatch(/1 to 2/);
-    const none = fakeCtx({ poll_vote: { ok: false, error: "no_poll" } });
+    const none = fakeCtx({ poll_vote: { ok: false, error: "no_poll" }, try_use_command: true });
     expect(await vote.run(none.ctx, ["1"], "1")).toMatch(/no poll/);
+  });
+  it("repeated !vote refusals stay quiet during the command cooldown (no chat flood)", async () => {
+    const vote = polls.commands!.find((c) => c.name === "vote")!;
+    const spam = fakeCtx({ poll_vote: { ok: false, error: "no_poll" }, try_use_command: false });
+    expect(await vote.run(spam.ctx, ["1"], "1")).toBeNull();
+    expect(spam.calls.map((c) => c.fn)).toEqual(["poll_vote", "try_use_command"]);
+    const noArg = fakeCtx({ poll_current: null, try_use_command: false });
+    expect(await vote.run(noArg.ctx, [], "")).toBeNull();
+    // A good vote never touches the cooldown.
+    const ok = fakeCtx({ poll_vote: { ok: true, poll_id: 3, changed: true }, poll_current: open });
+    await vote.run(ok.ctx, ["1"], "1");
+    expect(ok.calls.some((c) => c.fn === "try_use_command")).toBe(false);
   });
   it("!endpoll announces the winner once", async () => {
     const endpoll = polls.commands!.find((c) => c.name === "endpoll")!;

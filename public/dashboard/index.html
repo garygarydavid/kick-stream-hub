@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Stream Hub Dashboard</title>
   <meta name="theme-color" content="#07090d" />
   <link rel="preload" href="/shared/fonts/outfit.woff2" as="font" type="font/woff2" crossorigin />
@@ -12,7 +12,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 </head>
 <body>
-  <div id="toast" class="toast hidden"></div>
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
   <!-- Login -->
   <main id="login" class="center hidden">
@@ -22,7 +22,7 @@
       <label>Email <input type="email" id="login-email" required autocomplete="username" /></label>
       <label>Password <input type="password" id="login-password" required autocomplete="current-password" /></label>
       <button type="submit">Log in</button>
-      <p id="login-error" class="error"></p>
+      <p id="login-error" class="error" role="alert"></p>
     </form>
   </main>
 
@@ -30,7 +30,7 @@
   <div id="app" class="hidden">
     <header>
       <div class="brand"><span class="brand-mark" aria-hidden="true">S</span><h1><span class="hub-grad-text">Stream Hub</span></h1></div>
-      <nav>
+      <nav aria-label="Dashboard sections">
         <button class="tab active" data-tab="home">Home</button>
         <button class="tab" data-tab="viewers">Viewers &amp; points</button>
         <button class="tab" data-tab="tts">TTS</button>
@@ -38,11 +38,12 @@
       </nav>
       <button id="logout" class="ghost">Log out</button>
     </header>
+    <div id="net-banner" class="net-banner hidden" role="alert">Can't reach the server. Retrying…</div>
 
     <section id="tab-home" class="tabpanel">
       <h2 class="section-title"><span class="hub-dot"></span> Live now</h2>
       <div id="live-grid" class="grid live-grid">
-        <div id="live-tts" class="card live-card"></div>
+        <div id="live-tts" class="card live-card"><p class="live-sub">Loading…</p></div>
       </div>
       <h2 class="section-title">⚙️ Setup</h2>
       <div class="grid">
@@ -72,7 +73,7 @@
           <h2>Bot test</h2>
           <p class="muted">Send a message to your chat as the bot.</p>
           <form id="test-form" class="row">
-            <input id="test-message" placeholder="Hello chat!" maxlength="500" />
+            <input id="test-message" placeholder="Hello chat!" maxlength="500" required aria-label="Message to send as the bot" />
             <button type="submit">Send</button>
           </form>
         </div>
@@ -88,8 +89,8 @@
       <div class="card">
         <h2>Viewers &amp; points</h2>
         <div class="row">
-          <input id="viewer-search" placeholder="Search username…" />
-          <select id="viewer-sort" style="width:auto;flex:none">
+          <input id="viewer-search" type="search" placeholder="Search username…" aria-label="Search viewers" autocomplete="off" autocapitalize="off" spellcheck="false" />
+          <select id="viewer-sort" style="width:auto;flex:none" aria-label="Sort viewers">
             <option value="points">Most points</option>
             <option value="recent">Recently chatted</option>
           </select>
@@ -121,7 +122,7 @@
         <div class="card">
           <h2>OBS overlay</h2>
           <p class="muted">In OBS add a <b>Browser</b> source with this link, width 1920, height 1080. Tick "Control audio via OBS".</p>
-          <div class="row"><input id="overlay-url" readonly /><button id="overlay-copy" class="small">Copy</button></div>
+          <div class="row"><input id="overlay-url" readonly aria-label="Overlay link for OBS" /><button id="overlay-copy" class="small">Copy</button></div>
           <div class="row"><button id="overlay-regen" class="ghost small">Make a new link (if the old one leaked)</button></div>
           <p id="fish-warning" class="notice warn hidden">FISH_API_KEY isn't set in Cloudflare yet, so TTS can't speak.</p>
         </div>
@@ -136,10 +137,10 @@
           <div class="table-wrap"><table><thead><tr><th>Name</th><th>Command</th><th>Fish voice ID</th><th>Price</th><th>Speed</th><th>On</th><th></th></tr></thead>
           <tbody id="tts-voices"></tbody></table></div>
           <form id="voice-form" class="row">
-            <input name="name" placeholder="Name (e.g. Gary)" required />
-            <input name="command" placeholder="Command (e.g. gary)" required />
-            <input name="fish_voice_id" placeholder="Fish voice ID" required />
-            <input name="cost" type="number" min="0" placeholder="Price (optional)" />
+            <input name="name" placeholder="Name (e.g. Gary)" required aria-label="Voice name" />
+            <input name="command" placeholder="Command (e.g. gary)" required aria-label="Chat command" autocapitalize="off" autocorrect="off" spellcheck="false" />
+            <input name="fish_voice_id" placeholder="Fish voice ID" required aria-label="Fish voice ID" autocapitalize="off" autocorrect="off" spellcheck="false" />
+            <input name="cost" type="number" min="0" placeholder="Price (optional)" aria-label="Price in points (optional)" />
             <button type="submit">Add voice</button>
           </form>
         </div>

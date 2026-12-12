@@ -139,9 +139,35 @@ describe("feature wiring", () => {
     const ok = fakeCtx({ giveaway_join: { ok: true, cost: 0, points: 5 }, giveaway_state: { entries: 1 } });
     expect(await join.run(ok.ctx, [], "")).toBeNull();
     expect(ok.pushed).toEqual([{ entries: 1 }]);
-    const poor = fakeCtx({ giveaway_join: { ok: false, error: "funds", need: 10, price: 20, points: 10 } });
+    const poor = fakeCtx({ giveaway_join: { ok: false, error: "funds", need: 10, price: 20, points: 10 }, try_use_command: true });
     expect(await join.run(poor.ctx, [], "")).toMatch(/need 10 more points/);
     expect(poor.pushed).toEqual([]);
+  });
+
+  it("a crowd of late !join gets one reply each per cooldown, and an expired timer is closed right away", async () => {
+    const join = giveaways.commands!.find((c) => c.name === "join")!;
+    const late = fakeCtx({
+      giveaway_join: { ok: false, error: "closed" },
+      giveaway_tick: { closed: [{ id: 4, prize: "Key", entries: 2 }], no_shows: [] },
+      giveaway_state: { id: 4 },
+      try_use_command: false,
+    });
+    expect(await join.run(late.ctx, [], "")).toBeNull();
+    expect(late.calls).toEqual(["giveaway_join", "giveaway_claim", "giveaway_tick", "giveaway_state", "try_use_command"]);
+    expect(late.said).toEqual(["Giveaway entries are closed! 2 entries for Key. Drawing soon..."]);
+    const first = fakeCtx({ giveaway_join: { ok: false, error: "closed" }, giveaway_tick: { closed: [], no_shows: [] }, try_use_command: true });
+    expect(await join.run(first.ctx, [], "")).toMatch(/entries are closed/);
+  });
+
+  it("a timed giveaway that closes with nobody in it is ended, not left hanging", async () => {
+    const f = fakeCtx({ giveaway_tick: { closed: [{ id: 9, prize: "Key", entries: 0 }], no_shows: [] }, giveaway_end: { ok: true, id: 9 } });
+    await giveaways.tick!(f.ctx);
+    expect(f.calls).toEqual(["giveaway_tick", "giveaway_end", "giveaway_state"]);
+    expect(f.said).toEqual(["Giveaway entries are closed for Key. Nobody entered."]);
+    expect((f.ctx.sb.rpc as any).mock.calls[1]).toEqual(["giveaway_end", { p_id: 9 }]);
+    const some = fakeCtx({ giveaway_tick: { closed: [{ id: 9, prize: "Key", entries: 1 }], no_shows: [] } });
+    await giveaways.tick!(some.ctx);
+    expect(some.calls).not.toContain("giveaway_end");
   });
 
   it("tick announces closes and no-shows once", async () => {

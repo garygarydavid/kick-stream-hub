@@ -21,20 +21,20 @@ export interface ChatMessageEvent {
   created_at: string;
 }
 
+/** Result of recording a chat message: either nothing more to do, or a new message to answer. */
+export type ChatRecord =
+  | { done: true; reason: string }
+  | { done: false; userId: number; username: string; isBroadcaster: boolean; data: any };
+
 /**
- * Handles one chat message from Kick: gives points, then runs any command.
- * Returns a short description for logs.
+ * Step 1 (before answering Kick): de-duplicates the message and gives points, in one database call.
+ * Throws if the database fails, so the webhook can answer 500 and Kick sends the message again.
  */
-export async function handleChatMessage(
-  env: Env,
-  sb: SupabaseClient,
-  eventId: string,
-  ev: ChatMessageEvent,
-): Promise<string> {
+export async function recordChatMessage(sb: SupabaseClient, eventId: string, ev: ChatMessageEvent): Promise<ChatRecord> {
   const userId = ev.sender?.user_id;
   // Kick bot accounts arrive as "@name"; store every name without the @ so ignore lists match.
   const username = ev.sender?.username ? cleanUsername(ev.sender.username) : null;
-  if (!userId || !username) return "skipped: anonymous sender";
+  if (!userId || !username) return { done: true, reason: "skipped: anonymous sender" };
 
   const isBroadcaster = ev.broadcaster?.user_id === userId;
   const { data, error } = await sb.rpc("handle_chat_message", {
@@ -44,11 +44,31 @@ export async function handleChatMessage(
     p_is_broadcaster: isBroadcaster,
   });
   if (error) throw new Error(`handle_chat_message: ${error.message}`);
-  if (data?.duplicate) return "duplicate";
+  if (data?.duplicate) return { done: true, reason: "duplicate" };
+  return { done: false, userId, username, isBroadcaster, data };
+}
 
-  const settings = await getSettings(sb);
+/** Kick bot accounts (ours included) arrive as "@name". Bots never run commands, so bots can't loop. */
+export function isBotSender(ev: ChatMessageEvent): boolean {
+  return String(ev.sender?.username ?? "").trim().startsWith("@");
+}
+
+/**
+ * Step 2 (in the background): runs commands and features for a recorded message.
+ * Returns a short description for logs.
+ */
+export async function respondToChat(
+  env: Env,
+  sb: SupabaseClient,
+  ev: ChatMessageEvent,
+  rec: Extract<ChatRecord, { done: false }>,
+  settings?: Settings,
+): Promise<string> {
+  const { userId, username, isBroadcaster, data } = rec;
+  settings ??= await getSettings(sb);
   if (!settings.bot_enabled) return data?.awarded ? "awarded (bot disabled)" : "bot disabled";
   if (settings.ignored_usernames.includes(username.toLowerCase())) return "ignored user";
+  if (isBotSender(ev)) return "ignored bot";
 
   const badges = (ev.sender?.identity?.badges ?? []).map((b) => String(b.type || "").toLowerCase());
   const info: ChatInfo = {
@@ -71,6 +91,19 @@ export async function handleChatMessage(
   }
 }
 
+/** Handles one chat message from Kick: gives points, then runs any command. */
+export async function handleChatMessage(
+  env: Env,
+  sb: SupabaseClient,
+  eventId: string,
+  ev: ChatMessageEvent,
+  settings?: Settings,
+): Promise<string> {
+  const rec = await recordChatMessage(sb, eventId, ev);
+  if (rec.done) return rec.reason;
+  return respondToChat(env, sb, ev, rec, settings);
+}
+
 async function routeMessage(
   env: Env,
   sb: SupabaseClient,
@@ -84,9 +117,10 @@ async function routeMessage(
   if (cmd) {
     // 1. Built-in commands (!points, !top, !voices, !commands)
     if (BUILTIN_COMMANDS.includes(cmd.name)) {
+      // Check the cooldown first so spamming !top doesn't cost database reads.
+      if (!(await cooldownOk(sb, info))) return "command cooldown";
       const reply = await runCommand(sb, cmd.name, cmd.args, who, settings.tts_cost, settings);
       if (!reply) return `unknown command !${cmd.name}`;
-      if (!(await cooldownOk(sb, info))) return "command cooldown";
       await sendChat(sb, env, reply, ev.message_id);
       return `command !${cmd.name}`;
     }
@@ -141,6 +175,9 @@ export async function runCommand(
           .from("viewers")
           .select("username, points")
           .ilike("username", target.replace(/[%_\\]/g, "\\$&"))
+          // Two accounts can share a name (renames); maybeSingle alone would error and say "not seen".
+          .order("last_message_at", { ascending: false, nullsFirst: false })
+          .limit(1)
           .maybeSingle();
         if (!data) return `@${who.username} I haven't seen ${target} in chat yet.`;
         return `@${who.username} ${data.username} has ${formatPoints(data.points)} points.`;

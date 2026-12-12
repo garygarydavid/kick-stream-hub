@@ -35,7 +35,7 @@
           <h2>🔎 Look up a viewer</h2>
           <p class="muted">See or fix someone's streak (e.g. if the bot was down on a stream day).</p>
           <form id="daily-lookup" class="row" autocomplete="off">
-            <input name="name" placeholder="Viewer name" maxlength="50" required />
+            <input name="name" placeholder="Viewer name" maxlength="50" required aria-label="Viewer name" autocapitalize="off" autocorrect="off" spellcheck="false" />
             <button type="submit">Find</button>
           </form>
           <div id="daily-viewer"></div>
@@ -108,10 +108,10 @@
     box.innerHTML = rows.map((m) => `
       <div class="row tight daily-ms">
         <span class="muted">Day</span>
-        <input class="ms-day" type="number" min="1" max="10000" step="1" value="${H.esc(m.day)}" />
+        <input class="ms-day" type="number" min="1" max="10000" step="1" value="${H.esc(m.day)}" aria-label="Milestone day" />
         <span class="muted">bonus</span>
-        <input class="ms-bonus" type="number" min="0" max="10000000" step="1" value="${H.esc(m.bonus)}" />
-        <button type="button" class="small ghost danger ms-del" title="Remove">✕</button>
+        <input class="ms-bonus" type="number" min="0" max="10000000" step="1" value="${H.esc(m.bonus)}" aria-label="Milestone bonus points" />
+        <button type="button" class="small ghost danger ms-del" title="Remove" aria-label="Remove milestone">✕</button>
       </div>`).join("") || `<p class="muted">No milestones.</p>`;
     root.querySelector("#daily-add-ms").disabled = rows.length >= 10;
   }
@@ -298,7 +298,7 @@
         const sh = e.target.closest("[data-shield]");
         if (sh && viewer) {
           if (sh.dataset.shield === "1") fix({ shields: Math.min(10, viewer.shields + 1) }, "Shield given");
-          else fix({ shields: 0 }, "Shields removed");
+          else if (confirm(`Take away all of ${viewer.username}'s shields?`)) fix({ shields: 0 }, "Shields removed");
         }
       });
       root.addEventListener("submit", (e) => {
@@ -309,8 +309,8 @@
         fix({ streak: v }, "Streak saved");
       });
     },
-    show() {
-      load(true);
+    show(opts) {
+      load(!(opts && opts.resume)); // coming back to the page keeps unsaved edits
       clearInterval(timer);
       timer = setInterval(() => load(false), REFRESH_MS);
     },
@@ -330,8 +330,10 @@
           ? `Longest streak: <b>${H.esc(state.top_user)}</b> · 🔥 ${days(state.top_streak)}`
           : '<span class="muted">No active streaks yet</span>'}</p>
         <div class="row"><button class="small ghost" data-daily-open>Open Daily</button></div>`;
-      const btn = card.querySelector("[data-daily-open]");
-      if (btn) btn.onclick = () => H.showTab("daily");
+      if (!card.dataset.dailyBound) {
+        card.dataset.dailyBound = "1";
+        card.addEventListener("click", (e) => e.target.closest("[data-daily-open]") && H.showTab("daily"));
+      }
     },
   });
 })();

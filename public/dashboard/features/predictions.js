@@ -81,8 +81,8 @@
 
   // ---------- tab ----------
   function outcomeInput(value) {
-    return `<div class="row tight pred-out"><input name="outcome" maxlength="60" placeholder="Outcome" style="flex:1;width:auto" value="${esc(value || "")}" />
-      <button type="button" class="small ghost danger" data-rm>✕</button></div>`;
+    return `<div class="row tight pred-out"><input name="outcome" maxlength="60" placeholder="Outcome" aria-label="Outcome" style="flex:1;width:auto" value="${esc(value || "")}" />
+      <button type="button" class="small ghost danger" data-rm title="Remove" aria-label="Remove outcome">✕</button></div>`;
   }
 
   function init(section) {
@@ -267,8 +267,8 @@
     id: "predictions",
     title: "Predictions",
     init,
-    show() {
-      refresh(true);
+    show(opts) {
+      refresh(!(opts && opts.resume)); // coming back to the page keeps unsaved edits
       clearInterval(refreshTimer);
       clearInterval(clockTimer);
       refreshTimer = setInterval(() => refresh(false), 3000);

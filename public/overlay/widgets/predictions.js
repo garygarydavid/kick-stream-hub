@@ -127,8 +127,8 @@
         }
       }, 500);
     } else if (done) {
-      const ended = s.ended_at ? new Date(s.ended_at).getTime() : Date.now();
-      const wait = Math.min(RESULT_MS, Math.max(0, ended + RESULT_MS - Date.now()));
+      const ended = s.ended_at ? new Date(s.ended_at).getTime() : h.now();
+      const wait = Math.min(RESULT_MS, Math.max(0, ended + RESULT_MS - h.now()));
       hideTimer = setTimeout(() => {
         el.classList.remove("visible");
         el.innerHTML = "";

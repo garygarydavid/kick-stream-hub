@@ -7,11 +7,14 @@ let page = 0;
 let session = null;
 
 function toast(msg, isError = false) {
+  // While the login screen is up (e.g. the login just expired), failed requests are expected: stay quiet.
+  if (isError && !$("#login").classList.contains("hidden")) return;
   const t = $("#toast");
   t.textContent = msg;
   t.className = "toast" + (isError ? " error-bg" : "");
+  t.setAttribute("role", isError ? "alert" : "status");
   clearTimeout(toast._t);
-  toast._t = setTimeout(() => t.classList.add("hidden"), 4000);
+  toast._t = setTimeout(() => t.classList.add("hidden"), isError ? 6000 : 4000);
 }
 
 function esc(s) {
@@ -21,24 +24,147 @@ function esc(s) {
 const fmt = (n) => Number(n || 0).toLocaleString();
 const when = (d) => (d ? new Date(d).toLocaleString() : "never");
 
-async function api(path, opts = {}) {
-  const res = await fetch(path, {
-    ...opts,
-    headers: {
-      Authorization: `Bearer ${session?.access_token}`,
-      ...(opts.body ? { "Content-Type": "application/json" } : {}),
-    },
-  });
+// ---------- requests ----------
+// - Always uses a fresh login token (supabase refreshes it when it ran out, e.g. after the phone slept).
+// - The same request already on its way is not sent twice: a second tap on a button, or a refresh timer
+//   firing while the last refresh is still loading, just waits for the first one.
+// - The button you pressed is marked busy until its request is done (taps on it are ignored meanwhile).
+// - Login expired: back to the login screen with a clear message, every refresh stops.
+const inflight = new Map();
+let lastWriteDone = 0;
+let pressed = null; // the button tapped in this event, if any
+let netDown = false;
+
+function setNetDown(down) {
+  if (down === netDown) return;
+  netDown = down;
+  document.documentElement.style.setProperty("--header-h", `${$("header").offsetHeight}px`);
+  $("#net-banner").classList.toggle("hidden", !down);
+}
+
+class SessionExpired extends Error {}
+
+async function token() {
+  try {
+    const { data } = await sb.auth.getSession();
+    if (data && data.session) session = data.session;
+    else session = null;
+  } catch (e) {
+    console.error(e);
+  }
+  return session && session.access_token;
+}
+
+async function send(path, opts) {
+  const t = await token();
+  if (!t) throw new SessionExpired("Please log in again");
+  let res;
+  try {
+    res = await fetch(path, {
+      ...opts,
+      headers: { Authorization: `Bearer ${t}`, ...(opts.body ? { "Content-Type": "application/json" } : {}) },
+    });
+  } catch {
+    setNetDown(true);
+    throw new Error("Can't reach the server. Check your internet and try again.");
+  }
+  setNetDown(res.status >= 502);
   const data = await res.json().catch(() => ({}));
-  if (res.status === 401) showLogin();
+  return { res, data };
+}
+
+async function request(path, opts) {
+  let { res, data } = await send(path, opts);
+  if (res.status === 401) {
+    // The token may have run out a moment ago: get a new one and try once more.
+    const { data: r } = await sb.auth.refreshSession().catch(() => ({ data: {} }));
+    if (r && r.session) {
+      session = r.session;
+      ({ res, data } = await send(path, opts));
+    }
+    if (res.status === 401) throw new SessionExpired(data.error || "Please log in again");
+  }
   if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
   return data;
 }
 
+function api(path, opts = {}) {
+  const method = (opts.method || "GET").toUpperCase();
+  const key = `${method} ${path} ${opts.body || ""}`;
+  const same = inflight.get(key);
+  // A refresh started before your last change finished could show old data: only share newer ones.
+  if (same && (method !== "GET" || same.at >= lastWriteDone)) return same.p;
+  const btn = method !== "GET" && pressed && pressed.isConnected ? pressed : null;
+  if (btn) {
+    btn.dataset.busy = "1";
+    btn.setAttribute("aria-busy", "true");
+  }
+  const entry = { at: Date.now() };
+  entry.p = request(path, opts)
+    .catch((e) => {
+      if (e instanceof SessionExpired) loginExpired();
+      throw e;
+    })
+    .finally(() => {
+      if (inflight.get(key) === entry) inflight.delete(key);
+      if (btn) {
+        delete btn.dataset.busy;
+        btn.removeAttribute("aria-busy");
+      }
+      if (method !== "GET") {
+        lastWriteDone = Date.now();
+        // Home cards show the change right away instead of on the next 4-second refresh.
+        if (currentTab === "home" && path !== "/api/tick") setTimeout(loadLive, 150);
+      }
+    });
+  inflight.set(key, entry);
+  return entry.p;
+}
+
+// Remember which button started an action, and ignore taps on a button whose action is still running.
+document.addEventListener("click", (e) => {
+  const b = e.target.closest && e.target.closest("button");
+  if (!b) return;
+  if (b.dataset.busy) {
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    return;
+  }
+  pressed = b;
+  setTimeout(() => pressed === b && (pressed = null), 0);
+}, true);
+document.addEventListener("submit", (e) => {
+  const b = e.submitter || e.target.querySelector('button[type="submit"], button:not([type])');
+  if (b && b.dataset.busy) {
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    return;
+  }
+  if (b) {
+    pressed = b;
+    setTimeout(() => pressed === b && (pressed = null), 0);
+  }
+}, true);
+
+$("#toast").addEventListener("click", () => $("#toast").classList.add("hidden"));
+
 // ---------- login ----------
-function showLogin() {
+function stopTabs() {
+  const def = featureTabs[currentTab];
+  if (def && def.hide) try { def.hide(); } catch (e) { console.error(e); }
+  clearInterval(ttsTimer);
+  clearInterval(liveTimer);
+}
+function showLogin(message) {
+  stopTabs();
+  $("#login-error").textContent = message || "";
   $("#login").classList.remove("hidden");
   $("#app").classList.add("hidden");
+  $("#toast").classList.add("hidden");
+}
+function loginExpired() {
+  if (!$("#app").classList.contains("hidden")) showLogin("Your login ran out. Please log in again.");
+  session = null;
 }
 function showApp() {
   $("#login").classList.add("hidden");
@@ -48,23 +174,39 @@ function showApp() {
 
 $("#login-form").addEventListener("submit", async (e) => {
   e.preventDefault();
+  const btn = $("#login-form button[type=submit]");
+  if (btn.disabled) return;
   $("#login-error").textContent = "";
-  const { data, error } = await sb.auth.signInWithPassword({
-    email: $("#login-email").value.trim(),
-    password: $("#login-password").value,
-  });
-  if (error) return ($("#login-error").textContent = error.message);
-  session = data.session;
-  showApp();
+  btn.disabled = true;
+  btn.textContent = "Logging in…";
+  try {
+    const { data, error } = await sb.auth.signInWithPassword({
+      email: $("#login-email").value.trim(),
+      password: $("#login-password").value,
+    });
+    if (error) return ($("#login-error").textContent = error.message);
+    session = data.session;
+    $("#login-password").value = "";
+    showApp();
+  } catch (err) {
+    $("#login-error").textContent = "Can't reach the login server. Check your internet and try again.";
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Log in";
+  }
 });
 
 $("#logout").addEventListener("click", async () => {
-  await sb.auth.signOut();
+  stopTabs();
+  await sb.auth.signOut().catch(() => {});
   session = null;
   showLogin();
 });
 
-sb.auth.onAuthStateChange((_evt, s) => (session = s));
+sb.auth.onAuthStateChange((evt, s) => {
+  session = s;
+  if (evt === "SIGNED_OUT" && !$("#app").classList.contains("hidden")) showLogin("You were logged out. Please log in again.");
+});
 
 // ---------- tabs ----------
 // Core tabs are in index.html. Stage 3 features add theirs with Hub.registerTab (see features/*.js).
@@ -73,32 +215,46 @@ let currentTab = "home";
 let ttsTimer;
 let liveTimer;
 
-function showTab(id) {
-  const prev = featureTabs[currentTab];
-  if (prev && prev.hide) try { prev.hide(); } catch (e) { console.error(e); }
+// resume = coming back to the page (phone unlocked, switched back from another app): refresh the data
+// but keep what you typed in forms.
+function showTab(id, resume = false) {
+  stopTabs();
   currentTab = id;
-  document.querySelectorAll(".tab").forEach((b) => b.classList.toggle("active", b.dataset.tab === id));
+  document.querySelectorAll(".tab").forEach((b) => {
+    b.classList.toggle("active", b.dataset.tab === id);
+    if (b.dataset.tab === id) b.setAttribute("aria-current", "page");
+    else b.removeAttribute("aria-current");
+  });
   document.querySelectorAll(".tabpanel").forEach((p) => p.classList.add("hidden"));
   $(`#tab-${id}`).classList.remove("hidden");
-  clearInterval(ttsTimer);
-  clearInterval(liveTimer);
   if (id === "home") {
     loadHome();
     liveTimer = setInterval(loadLive, 4000);
   }
   if (id === "viewers") loadViewers();
-  if (id === "settings") loadSettings();
+  if (id === "settings" && !resume) loadSettings();
   if (id === "tts") {
-    loadTts(true);
+    loadTts(!resume);
     ttsTimer = setInterval(() => loadTts(false), 5000);
   }
   const def = featureTabs[id];
-  if (def && def.show) try { def.show(); } catch (e) { console.error(e); toast(e.message, true); }
+  if (def && def.show) try { def.show({ resume }); } catch (e) { console.error(e); toast(e.message, true); }
 }
+
+// Stop every refresh while the page can't be seen (phone locked, other app, other browser tab),
+// and catch up as soon as it's back.
+document.addEventListener("visibilitychange", () => {
+  if (!session || $("#app").classList.contains("hidden")) return;
+  if (document.hidden) stopTabs();
+  else showTab(currentTab, true);
+});
 
 $("nav").addEventListener("click", (e) => {
   const btn = e.target.closest(".tab");
-  if (btn) showTab(btn.dataset.tab);
+  if (!btn) return;
+  showTab(btn.dataset.tab);
+  btn.scrollIntoView({ block: "nearest", inline: "nearest" });
+  window.scrollTo(0, 0);
 });
 
 /**
@@ -148,7 +304,7 @@ window.Hub = {
 
 // ---------- live now (home) ----------
 async function loadLive() {
-  if (currentTab !== "home" || !session) return;
+  if (currentTab !== "home" || !session || document.hidden) return;
   try {
     const live = await api("/api/live");
     const t = live.tts;
@@ -178,7 +334,9 @@ async function loadLive() {
       }
     }
   } catch (e) {
+    if (e instanceof SessionExpired) return;
     console.error(e);
+    if (!$("#live-tts .live-head")) $("#live-tts").innerHTML = `<p class="live-sub error">Couldn't load what's live: ${esc(e.message)}. Trying again…</p>`;
   }
 }
 $("#live-tts").addEventListener("click", async (e) => {
@@ -282,9 +440,9 @@ async function loadViewers() {
         <td class="v-points"><b class="hub-num">${fmt(v.points)}</b> <span class="v-unit">pts</span></td>
         <td class="v-meta" data-label="Messages">${fmt(v.message_count)}</td>
         <td class="v-meta" data-label="Chatted">${when(v.last_message_at)}</td>
-        <td class="row tight v-adjust"><input type="number" class="delta" placeholder="+100 or -50" />
+        <td class="row tight v-adjust"><input type="number" step="1" class="delta" placeholder="+100 or -50" aria-label="Points to add or take for ${esc(v.username)}" />
           <button class="small adjust">Apply</button></td>
-        <td class="v-earn"><label class="check"><input type="checkbox" class="earn" ${v.is_blocked ? "" : "checked"} /> on</label></td>
+        <td class="v-earn"><label class="check"><input type="checkbox" class="earn" ${v.is_blocked ? "" : "checked"} aria-label="${esc(v.username)} earns points" /> on</label></td>
       </tr>`).join("") || `<tr><td colspan="6" class="muted">No viewers yet. They show up after they chat.</td></tr>`;
     $("#page-info").textContent = total ? `${page * PAGE + 1}–${Math.min(total, (page + 1) * PAGE)} of ${fmt(total)}` : "";
     $("#prev").disabled = page === 0;
@@ -298,7 +456,7 @@ $("#viewers").addEventListener("click", async (e) => {
   if (!e.target.classList.contains("adjust")) return;
   const tr = e.target.closest("tr");
   const delta = Number(tr.querySelector(".delta").value);
-  if (!delta) return toast("Type a number like 100 or -50", true);
+  if (!delta || !Number.isInteger(delta)) return toast("Type a whole number like 100 or -50", true);
   try {
     const { points } = await api(`/api/viewers/${tr.dataset.id}/adjust`, {
       method: "POST",
@@ -317,6 +475,7 @@ $("#viewers").addEventListener("change", async (e) => {
     await api(`/api/viewers/${tr.dataset.id}`, { method: "PATCH", body: JSON.stringify({ is_blocked: !e.target.checked }) });
     toast(e.target.checked ? "Earning turned on" : "Earning turned off");
   } catch (err) {
+    e.target.checked = !e.target.checked; // show what's really saved
     toast(err.message, true);
   }
 });
@@ -408,9 +567,9 @@ async function loadTts(withSettings) {
       $("#tts-voices").innerHTML =
         t.voices.map((v) => `<tr data-id="${v.id}">
           <td>${esc(v.name)}</td><td><code>!${esc(v.command)}</code></td><td><code>${esc(v.fish_voice_id)}</code></td>
-          <td><input class="inline v-cost" type="number" min="0" value="${v.cost ?? ""}" placeholder="${ttsSettings.tts_cost ?? ""}" /></td>
-          <td><input class="inline v-speed" type="number" min="0.5" max="2" step="0.1" value="${v.speed}" /></td>
-          <td><input type="checkbox" class="v-on" ${v.enabled ? "checked" : ""} /></td>
+          <td><input class="inline v-cost" type="number" min="0" aria-label="Price for ${esc(v.name)}" value="${v.cost ?? ""}" placeholder="${ttsSettings.tts_cost ?? ""}" /></td>
+          <td><input class="inline v-speed" aria-label="Speed for ${esc(v.name)}" type="number" min="0.5" max="2" step="0.1" value="${v.speed}" /></td>
+          <td><input type="checkbox" class="v-on" ${v.enabled ? "checked" : ""} aria-label="${esc(v.name)} is on" /></td>
           <td class="row tight"><button class="small v-save">Save</button><button class="small ghost v-test">Test</button>
             <button class="small ghost danger v-del">Delete</button></td></tr>`).join("") ||
         `<tr><td colspan="7" class="muted">No voices yet. Add your first one below.</td></tr>`;

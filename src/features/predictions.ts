@@ -66,9 +66,25 @@ async function announceLocked(ctx: BaseCtx, id: number) {
   if (s) await ctx.say(lockedMessage(s));
 }
 
+/** Locks the open prediction if its betting time ran out. Conditional UPDATE in SQL: only one caller announces. */
+async function lockExpired(ctx: BaseCtx) {
+  const id = await rpc<number | null>(ctx, "lock_prediction", { p_only_expired: true });
+  if (id == null) return;
+  await announceLocked(ctx, id);
+  await push(ctx);
+}
+
+/** Refusals go through the shared command cooldown, so repeated !bet attempts can't flood chat. */
+async function cooldownOk(ctx: ChatCtx): Promise<boolean> {
+  if (ctx.isBroadcaster) return true;
+  const { data } = await ctx.sb.rpc("try_use_command", { p_user_id: ctx.userId, p_username: ctx.username });
+  return Boolean(data);
+}
+
 async function placeBet(ctx: ChatCtx, args: string[]): Promise<string | null> {
   const parsed = parseBetArgs(args);
   if (!parsed.ok) {
+    if (!(await cooldownOk(ctx))) return null;
     return `@${ctx.username} bet like this: !bet <outcome number> <points>, e.g. !bet 1 100 (or !bet 1 all / !bet 1 half).`;
   }
   const kind = typeof parsed.amount === "number" ? "amount" : parsed.amount;
@@ -79,7 +95,12 @@ async function placeBet(ctx: ChatCtx, args: string[]): Promise<string | null> {
     p_kind: kind,
     p_amount: typeof parsed.amount === "number" ? parsed.amount : null,
   });
-  if (!r?.ok) return betErrorMessage(ctx.username, r);
+  if (!r?.ok) {
+    // Time ran out but the timer hasn't locked it yet: lock and announce it now.
+    if (r?.error === "closed") await lockExpired(ctx);
+    const msg = betErrorMessage(ctx.username, r);
+    return msg && (await cooldownOk(ctx)) ? msg : null;
+  }
   // Quiet on success: the overlay shows the new pools.
   await push(ctx);
   return null;
@@ -230,10 +251,6 @@ export const predictions: Feature = {
     return currentView(ctx);
   },
   async tick(ctx) {
-    // Conditional UPDATE in SQL: only one caller gets the id, so only one announces.
-    const id = await rpc<number | null>(ctx, "lock_prediction", { p_only_expired: true });
-    if (id == null) return;
-    await announceLocked(ctx, id);
-    await push(ctx);
+    await lockExpired(ctx);
   },
 };

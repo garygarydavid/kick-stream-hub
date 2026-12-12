@@ -223,7 +223,7 @@ describe("chat commands (fake db)", () => {
     expect(reply).toContain("WON 5,000");
     expect(calls.rpc[0]).toEqual(["games_gamble", { p_user_id: 7, p_username: "bob", p_mode: "all", p_amount: 0, p_is_broadcaster: false }]);
     expect(calls.pushed.length).toBe(1);
-    const small = fakeCtx({ rpc: { games_gamble: () => ({ ok: true, won: false, bet: 10, roll: 80, points: 0, big: false }) } });
+    const small = fakeCtx({ rpc: { games_gamble: () => ({ ok: true, won: false, bet: 10, roll: 80, points: 0, big: false }), try_use_command: () => true } });
     await cmd("gamble").run(small.ctx, ["10"], "10");
     expect(small.calls.pushed.length).toBe(0);
     expect(await cmd("gamble").run(small.ctx, [], "")).toContain("!gamble <amount>");
@@ -235,6 +235,7 @@ describe("chat commands (fake db)", () => {
         games_duel_respond: (a: any) => (a.p_accept
           ? { ok: true, accepted: true, winner: "bob", loser: "Alice", amount: 100 }
           : { ok: false, error: "none" }),
+        try_use_command: () => true,
       },
     });
     expect(await cmd("duel").run(ctx, ["@alice", "100"], "")).toContain("!accept");
@@ -246,8 +247,23 @@ describe("chat commands (fake db)", () => {
     expect(await cmd("duel").run(ctx, ["alice"], "")).toContain("!duel @name");
   });
   it("!give reports errors", async () => {
-    const { ctx } = fakeCtx({ rpc: { games_give: () => ({ ok: false, error: "self" }) } });
+    const { ctx } = fakeCtx({ rpc: { games_give: () => ({ ok: false, error: "self" }), try_use_command: () => true } });
     expect(await cmd("give").run(ctx, ["@bob", "5"], "")).toContain("yourself");
+  });
+  it("spamming a refused game command stays quiet during the command cooldown", async () => {
+    const rpc = {
+      games_gamble: () => ({ ok: false, error: "cooldown", wait: 12 }),
+      games_give: () => ({ ok: true, amount: 5, target: "amy", points: 10 }),
+      games_duel_respond: () => ({ ok: false, error: "challenger_funds", challenger: "amy", amount: 50 }),
+      try_use_command: () => false,
+    };
+    const { ctx, calls } = fakeCtx({ rpc });
+    expect(await cmd("gamble").run(ctx, ["100"], "100")).toBeNull();
+    expect(calls.rpc.map((c) => c[0])).toEqual(["games_gamble", "try_use_command"]);
+    // Things that worked (or ended a duel) always get their reply.
+    expect(await cmd("give").run(ctx, ["@amy", "5"], "")).toContain("gave 5 points to amy");
+    expect(await cmd("accept").run(ctx, [], "")).toContain("The duel is off");
+    expect(calls.rpc.filter((c) => c[0] === "try_use_command")).toHaveLength(1);
   });
 });
 

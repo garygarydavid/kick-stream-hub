@@ -2,7 +2,8 @@
 (function () {
   const CARD_MS = 8000;
   const FRESH_MS = 25000; // rank-ups older than this (server time) are not shown (server keeps them 25 s)
-  const seen = new Set(); // rank-up ids already queued
+  const seen = new Set(); // rank-up ids already queued (capped below: OBS runs this page for hours)
+  const SEEN_MAX = 200;
   const queue = [];
   let cardTimer = null;
   let cardNow = null; // the rank-up currently showing
@@ -37,6 +38,10 @@
     cardNow = queue.shift() || null;
     if (!cardNow) {
       slot.innerHTML = "";
+      cardTimer = null;
+      // Nothing left to show: don't leave an empty widget in the zone.
+      const board = widgetEl.querySelector(".lb-board-slot");
+      if (!board || !board.innerHTML) widgetEl.classList.remove("visible");
       return;
     }
     slot.innerHTML = `<div class="hub-card gold lb-rankup">
@@ -59,7 +64,7 @@
     if (!el.querySelector(".lb-card-slot")) el.innerHTML = `<div class="lb-board-slot"></div><div class="lb-card-slot"></div>`;
     const boardSlot = el.querySelector(".lb-board-slot");
     // Server clock offset, so OBS's clock being off doesn't matter.
-    const offset = s && s.now ? Date.now() - new Date(s.now).getTime() : 0;
+    const offset = Date.now() - (s && s.now ? new Date(s.now).getTime() : helpers.now());
 
     // Board
     const b = s && s.board;
@@ -85,6 +90,8 @@
     for (const r of (s && s.rankups) || []) {
       if (seen.has(r.id)) continue;
       seen.add(r.id);
+      // Sets iterate oldest first: drop the oldest ids. The server only keeps rank-ups ~25 s, so old ids never return.
+      if (seen.size > SEEN_MAX) for (const id of seen) { seen.delete(id); if (seen.size <= SEEN_MAX / 2) break; }
       const age = Date.now() - offset - new Date(r.at).getTime();
       if (age < FRESH_MS) queue.push(r);
     }

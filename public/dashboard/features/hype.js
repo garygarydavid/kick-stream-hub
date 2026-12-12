@@ -169,8 +169,8 @@
           <h2>⚡ Points boost</h2>
           <div id="hype-boost-now"></div>
           <div class="row">
-            <select id="hype-bm" class="field-grow" style="width:auto">${BOOST_MULTS.map(([v, t]) => `<option value="${v}"${v === 2 ? " selected" : ""}>${t}</option>`).join("")}</select>
-            <select id="hype-bmin" class="field-grow" style="width:auto">${BOOST_MINS.map(([v, t]) => `<option value="${v}"${v === 10 ? " selected" : ""}>${t}</option>`).join("")}</select>
+            <select id="hype-bm" class="field-grow" style="width:auto" aria-label="Boost size">${BOOST_MULTS.map(([v, t]) => `<option value="${v}"${v === 2 ? " selected" : ""}>${t}</option>`).join("")}</select>
+            <select id="hype-bmin" class="field-grow" style="width:auto" aria-label="Boost length">${BOOST_MINS.map(([v, t]) => `<option value="${v}"${v === 10 ? " selected" : ""}>${t}</option>`).join("")}</select>
           </div>
           <div class="row">
             <button id="hype-start-boost">Start a boost now</button>
@@ -257,7 +257,10 @@
       const minutes = Number(section.querySelector("#hype-bmin").value);
       post("boost", { multiplier, minutes }, `${boostLabel(multiplier)} for ${minutes} min started`);
     });
-    section.querySelector("#hype-end-boost").addEventListener("click", () => post("end-boost", {}, "Boost ended"));
+    section.querySelector("#hype-end-boost").addEventListener("click", () => {
+      if (!confirm("End the points boost now?")) return;
+      post("end-boost", {}, "Boost ended");
+    });
     section.querySelector("#hype-reset").addEventListener("click", () => data && data.config && fillConfig(data.config));
     section.querySelector("#hype-form").addEventListener("submit", async (e) => {
       e.preventDefault();
@@ -284,8 +287,8 @@
     });
   }
 
-  function show() {
-    formFilled = false;
+  function show(opts) {
+    if (!(opts && opts.resume)) formFilled = false; // coming back to the page keeps unsaved edits
     load();
     clearInterval(refreshTimer);
     clearInterval(clockTimer);
@@ -341,7 +344,9 @@
         const what = e.target.dataset.hype;
         if (!what) return;
         if (what === "tab") return H.showTab("hype");
-        e.target.disabled = true;
+        if (what === "endboost" && !confirm("End the points boost now?")) return;
+        const btn = e.target;
+        btn.disabled = true;
         try {
           if (what === "boost") {
             await H.api("/api/f/hype/boost", { method: "POST", body: JSON.stringify({ multiplier: 2, minutes: 10 }) });
@@ -353,7 +358,8 @@
           }
         } catch (err) {
           H.toast(err.message, true);
-          e.target.disabled = false;
+        } finally {
+          btn.disabled = false; // the card redraws with the new state right after (app.js refreshes Home)
         }
       });
     }

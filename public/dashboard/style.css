@@ -586,3 +586,68 @@ details[open] > summary::before { transform: rotate(90deg); }
   .tts-queue-table td.msg { order: 3; flex: 1 1 calc(100% - 90px); min-width: 0; max-width: none; }
   .tts-queue-table .q-skip { order: 4; margin-left: auto; }
 }
+
+/* ---------- reliability + phone polish ---------- */
+/* Jumps (scrollIntoView, links) stop below the sticky header instead of under it. */
+html { scroll-padding-top: 84px; }
+/* iPhone: room for the notch / home bar when the page fills the screen (viewport-fit=cover). */
+header {
+  padding-left: max(1.5rem, env(safe-area-inset-left));
+  padding-right: max(1.5rem, env(safe-area-inset-right));
+  padding-top: max(0.7rem, env(safe-area-inset-top));
+}
+section {
+  padding-left: max(1.5rem, env(safe-area-inset-left));
+  padding-right: max(1.5rem, env(safe-area-inset-right));
+  padding-bottom: calc(1.5rem + env(safe-area-inset-bottom));
+}
+.toast { bottom: calc(1.25rem + env(safe-area-inset-bottom)); cursor: pointer; }
+/* Lost connection notice, just under the header. */
+.net-banner {
+  position: sticky;
+  top: var(--header-h, 0px);
+  z-index: 19;
+  padding: 0.5rem 1rem;
+  text-align: center;
+  font-weight: 700;
+  font-size: 0.9rem;
+  color: #fff;
+  background: rgba(255, 77, 94, 0.92);
+}
+/* A button whose action is still on its way. */
+button[data-busy] { opacity: 0.6; cursor: progress; }
+button[data-busy]::after {
+  content: "";
+  width: 0.8em;
+  height: 0.8em;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  animation: dash-spin 0.7s linear infinite;
+}
+@keyframes dash-spin { to { transform: rotate(360deg); } }
+/* Keyboard focus is always visible. */
+a:focus-visible, summary:focus-visible, .tab:focus-visible { outline: 2px solid var(--hub-green); outline-offset: 2px; border-radius: 8px; }
+input[type="checkbox"]:focus-visible, input[type="radio"]:focus-visible { outline: 2px solid var(--hub-green); outline-offset: 2px; }
+/* Taps feel instant and don't flash grey on iPhone. */
+button, .tab, summary, label.check, a { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+/* Any touch screen (iPhone held sideways too): 16px text in fields so Safari doesn't zoom in. */
+@media (hover: none) and (pointer: coarse) {
+  input, select, textarea { font-size: 16px !important; }
+  td input.inline, input.inline { min-height: 44px; }
+}
+@media (max-width: 760px) {
+  html { scroll-padding-top: 124px; }
+  .toast { bottom: calc(0.85rem + env(safe-area-inset-bottom)); }
+  header {
+    padding-left: max(0.85rem, env(safe-area-inset-left));
+    padding-right: max(0.85rem, env(safe-area-inset-right));
+    padding-top: max(0.6rem, env(safe-area-inset-top));
+  }
+  header nav { margin: 0 calc(-1 * max(0.85rem, env(safe-area-inset-right))) 0 calc(-1 * max(0.85rem, env(safe-area-inset-left))); }
+  section {
+    padding-left: max(0.85rem, env(safe-area-inset-left));
+    padding-right: max(0.85rem, env(safe-area-inset-right));
+    padding-bottom: calc(2rem + env(safe-area-inset-bottom));
+  }
+}

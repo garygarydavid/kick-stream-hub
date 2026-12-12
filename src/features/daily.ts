@@ -55,6 +55,18 @@ async function cooldownOk(ctx: ChatCtx): Promise<boolean> {
   return Boolean(data);
 }
 
+/** True if this viewer was drawn in a giveaway and still has to claim it by typing in chat. */
+async function hasPendingGiveawayWin(ctx: ChatCtx): Promise<boolean> {
+  const { data, error } = await ctx.sb
+    .from("giveaway_winners")
+    .select("id")
+    .eq("kick_user_id", ctx.userId)
+    .eq("status", "pending")
+    .gt("claim_ends_at", new Date().toISOString())
+    .limit(1);
+  return !error && Boolean(data?.length);
+}
+
 async function claim(ctx: ChatCtx): Promise<string | null> {
   const r = await rpc<ClaimResult>(ctx.sb, "daily_claim", {
     p_user_id: ctx.userId,
@@ -62,6 +74,9 @@ async function claim(ctx: ChatCtx): Promise<string | null> {
     p_is_broadcaster: ctx.isBroadcaster,
   });
   if (!r.ok) {
+    // A giveaway winner typing "!claim" is claiming their prize (the giveaway announces that),
+    // not asking about the daily bonus: don't answer with "you already claimed today".
+    if (/^\s*!claim\b/i.test(ctx.content) && (await hasPendingGiveawayWin(ctx))) return null;
     // Every refusal goes through the shared cooldown so repeated !daily can't flood chat.
     if (!(await cooldownOk(ctx))) return null;
     return claimErrorReply(ctx.username, r);

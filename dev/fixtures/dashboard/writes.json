@@ -1,0 +1,15 @@
+{
+  "POST /api/kick/connect": { "url": "#kick-login" },
+  "POST /api/viewers/1/adjust": { "points": 1234667 },
+  "POST /api/tts/skip": { "skipped": true },
+  "POST /api/tts/clear": { "cleared": 2 },
+  "POST /api/overlay-key/regenerate": { "overlay_url": "https://hub.example.workers.dev/overlay/?key=new0new0new0" },
+  "POST /api/f/games/trivia": { "ok": true, "round": { "id": 13, "kind": "trivia", "mode": "random", "status": "open", "prompt": "What is the capital of Australia?", "answer": "Canberra", "answers": ["Canberra"], "reward": 500, "ends_at": "+60s" } },
+  "POST /api/f/games/word": { "ok": true, "round": { "id": 14, "kind": "word", "mode": "scramble", "status": "open", "prompt": "OOGAKRAN", "answer": "kangaroo", "answers": ["kangaroo"], "reward": 300, "ends_at": "+60s" } },
+  "POST /api/f/giveaways/draw": { "winners": [{ "username": "mia_plays" }] },
+  "POST /api/f/giveaways/reroll": { "winners": [{ "username": "kickfan99" }] },
+  "POST /api/f/giveaways/cancel": { "refunded": 12, "points": 1200 },
+  "POST /api/f/predictions/resolve": { "result": { "winners": 21 } },
+  "POST /api/f/predictions/cancel": { "refunded": 37 },
+  "POST /api/f/leaderboard/pay-prizes": { "winners": [{ "username": "xXSuperLongUsername2024Xx", "prize": 10000 }] }
+}

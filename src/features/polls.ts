@@ -97,6 +97,13 @@ async function vote(ctx: ChatCtx, option: number): Promise<VoteResult> {
   return r;
 }
 
+/** Refusals go through the shared command cooldown, so repeated !vote attempts can't flood chat. */
+async function cooldownOk(ctx: ChatCtx): Promise<boolean> {
+  if (ctx.isBroadcaster) return true;
+  const { data } = await ctx.sb.rpc("try_use_command", { p_user_id: ctx.userId, p_username: ctx.username });
+  return Boolean(data);
+}
+
 function toInt(v: unknown): number | null {
   const n = typeof v === "string" && v.trim() !== "" ? Number(v) : v;
   return typeof n === "number" && Number.isInteger(n) ? n : null;
@@ -132,14 +139,18 @@ export const polls: Feature = {
       help: "!vote <number>",
       async run(ctx, args) {
         const n = parseVoteArg(args[0]);
+        let msg: string | null;
         if (n === null) {
           const p = await currentPoll(ctx);
-          if (!p || p.status !== "open") return voteErrorMessage("no_poll", ctx.username);
-          return voteErrorMessage("bad_option", ctx.username, p.options.length);
+          msg = !p || p.status !== "open"
+            ? voteErrorMessage("no_poll", ctx.username)
+            : voteErrorMessage("bad_option", ctx.username, p.options.length);
+        } else {
+          const r = await vote(ctx, n);
+          if (r.ok) return null; // the overlay shows it, no chat spam
+          msg = voteErrorMessage(r.error, ctx.username, r.options);
         }
-        const r = await vote(ctx, n);
-        if (r.ok) return null; // the overlay shows it, no chat spam
-        return voteErrorMessage(r.error, ctx.username, r.options);
+        return msg && (await cooldownOk(ctx)) ? msg : null;
       },
     },
     {

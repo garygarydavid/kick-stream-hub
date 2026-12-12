@@ -1,7 +1,8 @@
 import type { Env } from "./env";
 import { db, getSettings } from "./db";
 import { json } from "./http";
-import { getConnection, sendChat } from "./kick";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { sendChat } from "./kick";
 import { claimNext, fishSpeak, type TtsRequest } from "./tts";
 import { allOverlayStates, runTicks } from "./features/core";
 
@@ -56,7 +57,7 @@ export async function handleOverlay(req: Request, env: Env, path: string): Promi
     } catch (e) {
       const msg = (e as Error).message;
       console.error(`TTS ${item.id} failed:`, msg);
-      await failAndRefund(env, item, msg);
+      await failAndRefund(env, item, msg, sb);
       return json({ error: msg }, 502);
     }
   }
@@ -78,7 +79,7 @@ export async function handleOverlay(req: Request, env: Env, path: string): Promi
     if (!id) return json({ error: "missing id" }, 400);
     if (body.status === "failed") {
       const { data } = await sb.from("tts_requests").select("*").eq("id", id).maybeSingle();
-      if (data && data.status === "playing") await failAndRefund(env, data as TtsRequest, String(body.error || "playback failed"));
+      if (data && data.status === "playing") await failAndRefund(env, data as TtsRequest, String(body.error || "playback failed"), sb);
     } else {
       await sb
         .from("tts_requests")
@@ -92,17 +93,20 @@ export async function handleOverlay(req: Request, env: Env, path: string): Promi
   return json({ error: "Not found" }, 404);
 }
 
-async function failAndRefund(env: Env, item: TtsRequest, error: string) {
-  const sb = db(env);
-  await sb
+/** Marks a playing message failed and gives the points back. Does nothing if it already stopped playing. */
+export async function failAndRefund(env: Env, item: TtsRequest, error: string, sb: SupabaseClient = db(env)) {
+  const { data: changed } = await sb
     .from("tts_requests")
     .update({ status: "failed", finished_at: new Date().toISOString(), error: error.slice(0, 500) })
-    .eq("id", item.id);
-  const { data: refunded } = await sb.rpc("refund_tts", { p_request_id: item.id, p_reason: "TTS failed, refunded" });
+    .eq("id", item.id)
+    .eq("status", "playing")
+    .select("id");
+  // Skipped or finished meanwhile (the dashboard decides about refunds for skips).
+  if (!changed?.length) return;
+  const { data: refunded, error: refundErr } = await sb.rpc("refund_tts", { p_request_id: item.id, p_reason: "TTS failed, refunded" });
+  if (refundErr) console.error(`TTS ${item.id} refund failed:`, refundErr.message);
   if (item.kick_user_id && refunded !== null && refunded !== undefined) {
-    const conn = await getConnection(sb);
-    if (conn?.access_token) {
-      await sendChat(sb, env, `@${item.username} sorry, your TTS didn't work. Your ${item.cost} points were refunded.`).catch(() => {});
-    }
+    // sendChat throws when Kick isn't connected; that's fine here.
+    await sendChat(sb, env, `@${item.username} sorry, your TTS didn't work. Your ${item.cost} points were refunded.`).catch(() => {});
   }
 }

@@ -33,3 +33,23 @@ describe("!voices and !tts", () => {
     expect(await runCommand(fakeSb([]), "voices", [], who, 100, settings)).toBe("No TTS voices are set up yet.");
   });
 });
+
+describe("!points @name", () => {
+  it("finds a name shared by two accounts (newest one) instead of saying 'not seen'", async () => {
+    const rows = [
+      { username: "Bob", points: 5, last_message_at: "2026-01-01" },
+      { username: "bob", points: 70, last_message_at: "2026-06-01" },
+    ];
+    let limited = false;
+    const q: any = {
+      select: () => q,
+      ilike: () => q,
+      order: () => q,
+      limit: (n: number) => ((limited = n === 1), q),
+      maybeSingle: async () =>
+        limited ? { data: rows[1], error: null } : { data: null, error: { message: "multiple rows" } },
+    };
+    const r = await runCommand({ from: () => q } as any, "points", ["@bob"], who, 100, settings);
+    expect(r).toBe("@viewer bob has 70 points.");
+  });
+});

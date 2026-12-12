@@ -9,6 +9,7 @@
   let data = null;
   let tickedFor = null;
   let settingsFilled = false;
+  let revealed = null; // round whose answer you tapped to see (hidden by default: the dashboard may be on stream)
 
   const post = (path, body) => H.api(`${API}/${path}`, { method: "POST", body: JSON.stringify(body || {}) });
   const KIND = { trivia: "Trivia", word: "Word race", gamble: "Gamble", duel: "Duel", give: "Give" };
@@ -162,7 +163,13 @@
       }
     });
     $("#games-live").addEventListener("click", (e) => {
-      if (e.target.dataset.games === "end") endRound();
+      const what = e.target.dataset.games;
+      if (what === "end") endRound();
+      if (what === "reveal" || what === "hide-answer") {
+        revealed = what === "reveal" && data && data.round ? data.round.id : null;
+        $("#games-live").innerHTML = roundCard(data && data.round);
+        updateClocks($("#games-live"));
+      }
     });
   }
 
@@ -178,7 +185,7 @@
     try {
       const r = await post(kind, body);
       const rd = r.round;
-      H.toast(`${roundName(rd)} started! Answer: ${rd.answer}`);
+      H.toast(`${roundName(rd)} started! Tap "Show answer" on the Games tab to see the answer.`);
       await load();
       return true;
     } catch (err) {
@@ -204,7 +211,10 @@
     if (r.status === "open") {
       return `<div class="live-head"><span class="hub-tag mint">${roundName(r)}</span><span class="live-meta on"><span class="hub-dot"></span>${clockHtml(r)} left</span></div>
         <p class="games-prompt">${H.esc(r.prompt)}</p>
-        <p>Answer: <span class="games-answer">${H.esc(r.answer)}</span>${r.answers.length > 1 ? ` <span class="muted">(also: ${H.esc(r.answers.slice(1).join(", "))})</span>` : ""}</p>
+        ${revealed === r.id
+          ? `<p>Answer: <span class="games-answer">${H.esc(r.answer)}</span>${(r.answers || []).length > 1 ? ` <span class="muted">(also: ${H.esc(r.answers.slice(1).join(", "))})</span>` : ""}
+              <button class="small ghost" data-games="hide-answer">Hide</button></p>`
+          : `<p><button class="small ghost" data-games="reveal">👁 Show answer</button> <span class="muted">(hidden in case this screen is on stream)</span></p>`}
         <p class="muted">Prize: <b style="color:var(--hub-gold)">${prize}</b></p>
         <div class="row"><button class="small ghost danger" data-games="end">End round</button></div>`;
     }
@@ -276,9 +286,11 @@
     }
   }
 
-  function show() {
-    settingsFilled = false;
+  function show(opts) {
+    if (!(opts && opts.resume)) settingsFilled = false; // coming back to the page keeps unsaved edits
     load();
+    clearInterval(refreshTimer);
+    clearInterval(clockTimer);
     refreshTimer = setInterval(load, 5000);
     clockTimer = setInterval(() => root && updateClocks(root), 500);
   }
@@ -335,7 +347,7 @@
       .join("");
     const open = r && r.status === "open";
     card.innerHTML = `<div class="live-head"><span class="hub-tag mint">${open ? roundName(r) : "Games"}</span>${open ? `<span class="live-meta on"><span class="hub-dot"></span>${clockHtml(r)} left</span>` : ""}</div>${body}${events}`;
-    if (r && r.status === "open") liveClock = setInterval(() => updateClocks(card), 500);
+    if (r && r.status === "open") liveClock = setInterval(() => (card.offsetParent ? updateClocks(card) : clearInterval(liveClock)), 500);
   }
 
   H.registerTab({ id: "games", title: "Games", init, show, hide, live });

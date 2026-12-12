@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { predictions } from "../src/features/predictions";
 import {
   betErrorMessage,
   computePayouts,
@@ -137,5 +138,42 @@ describe("messages and view", () => {
     expect(isVisible(row, end + 5000)).toBe(true);
     expect(isVisible(row, end + 25000)).toBe(false);
     expect(isVisible({ status: "locked", ended_at: null })).toBe(true);
+  });
+});
+
+describe("!bet wiring (fake db)", () => {
+  function fakeCtx(rpc: Record<string, unknown>) {
+    const calls: string[] = [];
+    const said: string[] = [];
+    const q: any = { select: () => q, order: () => q, limit: () => q, maybeSingle: async () => ({ data: null, error: null }) };
+    const ctx: any = {
+      env: {}, settings: {}, userId: 7, username: "bob", isBroadcaster: false, isMod: false, isSubscriber: false,
+      messageId: "m1", content: "!bet 1 100",
+      sb: { rpc: async (fn: string) => (calls.push(fn), { data: rpc[fn] ?? null, error: null }), from: () => q },
+      say: async (t: string) => void said.push(t),
+      reply: async () => {},
+      pushOverlay: async () => {},
+    };
+    return { ctx, calls, said };
+  }
+  const bet = predictions.commands!.find((c) => c.name === "bet")!;
+
+  it("a bet after the timer ran out locks the prediction and announces it right away", async () => {
+    const f = fakeCtx({
+      place_prediction_bet: { ok: false, error: "closed", prediction_id: 2 },
+      lock_prediction: 2,
+      prediction_state: { ...row, status: "locked" },
+      try_use_command: true,
+    });
+    expect(await bet.run(f.ctx, ["1", "100"], "1 100")).toMatch(/betting is closed/);
+    expect(f.calls.slice(0, 3)).toEqual(["place_prediction_bet", "lock_prediction", "prediction_state"]);
+    expect(f.said[0]).toContain("Bets are LOCKED");
+  });
+  it("repeated refusals stay quiet during the command cooldown", async () => {
+    const f = fakeCtx({ place_prediction_bet: { ok: false, error: "none" }, try_use_command: false });
+    expect(await bet.run(f.ctx, ["1", "100"], "1 100")).toBeNull();
+    expect(await bet.run(f.ctx, ["oops"], "oops")).toBeNull();
+    const first = fakeCtx({ place_prediction_bet: { ok: false, error: "none" }, try_use_command: true });
+    expect(await bet.run(first.ctx, ["1", "100"], "1 100")).toMatch(/no prediction running/);
   });
 });

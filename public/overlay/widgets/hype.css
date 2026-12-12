@@ -81,7 +81,11 @@
 .hype-card.hype-hot .hype-bar { box-shadow: inset 0 0 0 2px rgba(255, 61, 139, .7), inset 0 3px 8px rgba(0, 0, 0, .45); }
 
 /* Max level */
-.hype-card.hype-max { animation: hype-glow 1s ease-in-out infinite alternate; }
+/* Max glow: a fixed shadow on ::after that only fades (opacity is cheap; an animated 48px box-shadow repaints every frame). */
+.hype-card::after, .hype-solo-card::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: -2; opacity: 0;
+}
+.hype-card.hype-max::after { box-shadow: 0 0 48px rgba(255, 140, 40, .9); animation: hype-glow 1s ease-in-out infinite alternate; }
 .hype-card.hype-max::before { background: var(--hub-grad-gold); }
 .hype-card.hype-max .hype-lvl { background: var(--hub-grad-gold); color: var(--hub-on-accent); text-shadow: none; box-shadow: var(--hub-glow-gold), inset 0 2px 0 rgba(255, 255, 255, .5); }
 .hype-card.hype-max .hype-lvl-n { font-size: 34px; }
@@ -89,21 +93,24 @@
 .hype-card.hype-max .hype-pct { font-size: 24px; letter-spacing: .12em; }
 .hype-card.hype-max .hype-pip.on { background: var(--hub-on-accent); box-shadow: none; }
 
-/* ---------- level-up celebration, drops below the meter ---------- */
+/* ---------- level-up celebration ----------
+   Covers the meter card itself for ~6 s (never drops below it: the center zone, e.g. a giveaway, sits right under
+   the top zone). --cele-out = when to fade out, set by hype.js so a refresh mid-celebration keeps the same end. */
 .hype-cele {
-  position: absolute; left: 50%; top: calc(100% + 16px); transform: translateX(-50%);
-  white-space: nowrap; text-align: center; z-index: 2;
-  background: var(--hub-glass); border-radius: var(--hub-radius); padding: 14px 40px 16px;
-  box-shadow: 0 0 0 3px var(--hub-gold), 0 0 50px rgba(255, 200, 61, .55), var(--hub-shadow);
-  animation: hype-cele-in .7s var(--hub-pop) both, hype-cele-out .5s ease 6s forwards;
+  position: absolute; inset: 0; z-index: 3; border-radius: inherit;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  padding: 6px 24px; text-align: center; white-space: nowrap; overflow: hidden;
+  background: radial-gradient(ellipse at 50% 0%, rgba(255, 200, 61, .22), transparent 70%), #0c0a14;
+  box-shadow: inset 0 0 0 3px var(--hub-gold), 0 0 40px rgba(255, 200, 61, .5);
+  pointer-events: none;
+  animation: hype-cele-in .6s var(--hub-pop) both, hype-cele-out .5s ease var(--cele-out, 6s) forwards;
 }
-.hype-cele.hype-cele-still { animation: hype-cele-out .5s ease 5.5s forwards; }
+.hype-cele.hype-cele-still { animation: hype-cele-out .5s ease var(--cele-out, 5.5s) forwards; }
 .hype-cele-title {
-  font-size: 64px; font-weight: 900; letter-spacing: .04em; line-height: 1.05;
+  font-size: 56px; font-weight: 900; letter-spacing: .04em; line-height: 1;
   background: var(--hub-grad-hot); -webkit-background-clip: text; background-clip: text; color: transparent;
-  filter: drop-shadow(0 3px 0 rgba(0, 0, 0, .5));
 }
-.hype-cele-sub { font-size: 24px; font-weight: 800; color: var(--hub-gold); margin-top: 4px; }
+.hype-cele-sub { max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-size: 22px; font-weight: 800; color: var(--hub-gold); }
 
 /* ---------- train over ---------- */
 .hype-card.hype-ended { flex-direction: column; align-items: center; gap: 6px; padding: 16px 24px; text-align: center; }
@@ -119,8 +126,9 @@
 .hype-solo { display: flex; justify-content: center; }
 .hype-solo-card {
   display: inline-flex; align-items: center; gap: 16px; padding: 10px 26px 10px 14px;
-  animation: hub-enter .5s var(--hub-ease) both, hype-solo-glow 1.4s ease-in-out infinite alternate;
+  animation: hub-enter .5s var(--hub-ease) both;
 }
+.hype-solo-card::after { box-shadow: 0 0 34px rgba(255, 200, 61, .6); animation: hype-glow 1.4s ease-in-out infinite alternate; }
 .hype-solo-bolt {
   width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; font-size: 30px;
   background: radial-gradient(circle at 35% 30%, #3a2a05, #120d02 70%); box-shadow: inset 0 0 0 3px var(--hub-gold), var(--hub-glow-gold);
@@ -134,7 +142,6 @@
 @keyframes hype-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.06); } }
 @keyframes hype-pip-blink { from { opacity: .55; } to { opacity: 1; } }
 @keyframes hype-sweep { 0% { transform: translateX(-120%); } 60%, 100% { transform: translateX(260%); } }
-@keyframes hype-glow { from { box-shadow: var(--hub-shadow), 0 0 22px rgba(255, 200, 61, .45); } to { box-shadow: var(--hub-shadow), 0 0 48px rgba(255, 140, 40, .9); } }
-@keyframes hype-solo-glow { from { box-shadow: var(--hub-shadow), 0 0 14px rgba(255, 200, 61, .25); } to { box-shadow: var(--hub-shadow), 0 0 34px rgba(255, 200, 61, .6); } }
-@keyframes hype-cele-in { from { opacity: 0; transform: translateX(-50%) translateY(-20px) scale(.4); } to { opacity: 1; transform: translateX(-50%) scale(1); } }
-@keyframes hype-cele-out { to { opacity: 0; transform: translateX(-50%) translateY(-10px); } }
+@keyframes hype-glow { from { opacity: .35; } to { opacity: 1; } }
+@keyframes hype-cele-in { from { opacity: 0; transform: scale(.6); } to { opacity: 1; transform: none; } }
+@keyframes hype-cele-out { to { opacity: 0; transform: scale(.96); } }

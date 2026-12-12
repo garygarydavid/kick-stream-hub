@@ -78,6 +78,32 @@ async function tryClaim(ctx: ChatCtx): Promise<boolean> {
   return true;
 }
 
+/** Refusals go through the shared command cooldown, so a crowd of late !join can't flood chat. */
+async function cooldownOk(ctx: ChatCtx): Promise<boolean> {
+  if (ctx.isBroadcaster) return true;
+  const { data } = await ctx.sb.rpc("try_use_command", { p_user_id: ctx.userId, p_username: ctx.username });
+  return Boolean(data);
+}
+
+/**
+ * Timer job: closes giveaways whose entry timer ran out and marks winners who didn't claim in time.
+ * A timed giveaway that closes with nobody in it is ended right away, so it doesn't sit on the overlay
+ * (and block the next giveaway) until the streamer notices.
+ */
+async function runTick(ctx: BaseCtx) {
+  const r = await rpc<{ closed: { id: number; prize: string; entries: number }[]; no_shows: { username: string }[] }>(
+    ctx,
+    "giveaway_tick",
+  );
+  for (const c of r?.closed ?? []) {
+    await ctx.say(closeMessage(c.prize, Number(c.entries) || 0));
+    if (!Number(c.entries)) await rpc(ctx, "giveaway_end", { p_id: c.id });
+  }
+  const missed = (r?.no_shows ?? []).map((n) => n.username);
+  if (missed.length) await ctx.say(noShowMessage(missed));
+  if ((r?.closed ?? []).length || missed.length) await push(ctx);
+}
+
 async function handleApi(ctx: ApiCtx, method: string, subpath: string): Promise<Response | null> {
   const path = subpath.replace(/\/+$/, "");
   const b = ctx.body ?? {};
@@ -199,8 +225,14 @@ export const giveaways: Feature = {
         });
         // A winner typing !join still counts as "typing in chat" for their claim.
         if (!r.ok && (r.error === "closed" || r.error === "none") && (await tryClaim(ctx))) return null;
-        if (r.ok) await push(ctx);
-        return joinReply(ctx.username, r);
+        if (r.ok) {
+          await push(ctx);
+          return joinReply(ctx.username, r);
+        }
+        // The entry timer ran out but the timer job hasn't closed it yet: close and announce it now.
+        if (r.error === "closed") await runTick(ctx);
+        const msg = joinReply(ctx.username, r);
+        return msg && (await cooldownOk(ctx)) ? msg : null;
       },
     },
   ],
@@ -217,13 +249,6 @@ export const giveaways: Feature = {
   },
 
   async tick(ctx) {
-    const r = await rpc<{ closed: { id: number; prize: string; entries: number }[]; no_shows: { username: string }[] }>(
-      ctx,
-      "giveaway_tick",
-    );
-    for (const c of r.closed ?? []) await ctx.say(closeMessage(c.prize, Number(c.entries) || 0));
-    const missed = (r.no_shows ?? []).map((n) => n.username);
-    if (missed.length) await ctx.say(noShowMessage(missed));
-    if ((r.closed ?? []).length || missed.length) await push(ctx);
+    await runTick(ctx);
   },
 };

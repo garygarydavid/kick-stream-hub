@@ -38,7 +38,7 @@
       return `<div class="hub-card games-card games-round games-${t.cls}">
         <div class="ov-head"><span class="hub-tag ${t.cls}">${t.icon} ${title}</span><span class="ov-spacer"></span>${prize}</div>
         <div class="games-prompt${bigWord}">${h.esc(r.prompt)}</div>
-        <div class="games-timer"><div class="hub-bar games-bar"><i style="width:${pct(r)}%"></i></div>
+        <div class="games-timer"><div class="hub-bar games-bar"><i style="width:${pct(r, h)}%"></i></div>
           <b class="ov-timer games-clock">${h.clock(left)}</b></div>
         <div class="ov-foot games-hint">${roundHint(r)}</div>
       </div>`;
@@ -57,11 +57,11 @@
     </div>`;
   }
 
-  function pct(r) {
+  function pct(r, h) {
     const start = new Date(r.started_at).getTime();
     const end = new Date(r.ends_at).getTime();
     if (!(end > start)) return 0;
-    return Math.max(0, Math.min(100, ((end - Date.now()) / (end - start)) * 100));
+    return Math.max(0, Math.min(100, ((end - h.now()) / (end - start)) * 100));
   }
 
   function eventHtml(e, h) {
@@ -91,7 +91,7 @@
       if (prevSeen.has(key) && box.firstElementChild) box.firstElementChild.classList.add("games-still");
     };
     if (!state) return;
-    const now = Date.now();
+    const now = h.now(); // server time (the OBS clock may be off)
     const r = state.round;
 
     if (r) {
@@ -112,7 +112,7 @@
               clock.classList.toggle("games-hurry", left <= 5);
               clock.classList.toggle("hurry", left <= 5);
             }
-            if (bar) bar.style.width = pct(r) + "%";
+            if (bar) bar.style.width = pct(r, h) + "%";
             if (left <= 0 && !ticked) {
               ticked = true;
               h.tick();

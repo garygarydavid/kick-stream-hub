@@ -12,6 +12,7 @@ import {
   getConnection,
   listSubscriptions,
   ensureSubscriptions,
+  forgetToken,
   pkceChallenge,
   randomString,
   sendChat,
@@ -55,7 +56,8 @@ const SETTING_FIELDS: Record<string, "bool" | "int" | "list" | "text"> = {
   fish_model: "text",
 };
 
-function cleanSettings(body: any): Record<string, unknown> {
+export function cleanSettings(body: any): Record<string, unknown> {
+  if (!body || typeof body !== "object" || Array.isArray(body)) throw new HttpError(400, "Send the settings as an object");
   const out: Record<string, unknown> = {};
   for (const [k, type] of Object.entries(SETTING_FIELDS)) {
     if (!(k in body)) continue;
@@ -176,8 +178,8 @@ export async function handleApi(req: Request, env: Env, path: string): Promise<R
 
     if (path === "/api/viewers" && method === "GET") {
       const search = (url.searchParams.get("search") || "").trim();
-      const limit = Math.min(200, Number(url.searchParams.get("limit")) || 50);
-      const offset = Math.max(0, Number(url.searchParams.get("offset")) || 0);
+      const limit = Math.max(1, Math.min(200, Math.floor(Number(url.searchParams.get("limit"))) || 50));
+      const offset = Math.max(0, Math.floor(Number(url.searchParams.get("offset"))) || 0);
       const sort = url.searchParams.get("sort") === "recent" ? "last_message_at" : "points";
       let q = sb
         .from("viewers")
@@ -349,7 +351,8 @@ export async function handleApi(req: Request, env: Env, path: string): Promise<R
     if (path === "/api/overlay-key/regenerate" && method === "POST") {
       const key = randomString(18).replace(/[^A-Za-z0-9]/g, "x");
       const old = await getSettings(sb);
-      await sb.from("settings").update({ overlay_key: key }).eq("id", 1);
+      const { error } = await sb.from("settings").update({ overlay_key: key }).eq("id", 1);
+      if (error) throw new HttpError(500, error.message);
       await notifyOverlay(env, old.overlay_key, "settings", { reload: true });
       return json({ overlay_url: `${url.origin}/overlay/?key=${key}` });
     }
@@ -378,7 +381,9 @@ export async function handleApi(req: Request, env: Env, path: string): Promise<R
     if (path === "/api/kick/disconnect" && method === "POST") {
       const token = await getAccessToken(sb, env).catch(() => null);
       if (token) await deleteSubscriptions(token).catch(() => {});
-      await sb.from("kick_connection").delete().eq("id", 1);
+      const { error } = await sb.from("kick_connection").delete().eq("id", 1);
+      forgetToken();
+      if (error) throw new HttpError(500, error.message);
       return json({ ok: true });
     }
 

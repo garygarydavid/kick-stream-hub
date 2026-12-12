@@ -16,6 +16,12 @@
     if (node.className !== cls) node.className = cls;
   }
 
+  // OBS keeps this page open for hours: forget the oldest entries of a lookup table once it gets big.
+  function trim(obj, max = 300) {
+    const keys = Object.keys(obj);
+    if (keys.length > max) for (const k of keys.slice(0, keys.length - max / 2)) delete obj[k];
+  }
+
   function ms(iso) {
     return iso ? new Date(iso).getTime() : 0;
   }
@@ -28,7 +34,7 @@
       lastKey = null;
       return;
     }
-    const now = Date.now();
+    const now = h.now(); // server time (the OBS clock may be off)
     const winners = Array.isArray(s.winners) ? s.winners : [];
 
     // Decide which winners get the reveal spin (each only once).
@@ -38,6 +44,8 @@
       revealUntil[w.id] = !firstRender || fresh ? now + REVEAL_MS : 0;
     }
     firstRender = false;
+    trim(revealUntil);
+    trim(tickedFor);
 
     const key = `${s.id}:${s.status}:${winners.map((w) => w.id).join(",")}`;
     const fresh = key !== lastKey;
@@ -90,7 +98,7 @@
     const clockEl = el.querySelector(".gw-clock");
 
     function update() {
-      const t = Date.now();
+      const t = h.now();
       if (clockEl) {
         const left = h.secondsLeft(clockEl.dataset.ends);
         setText(clockEl, left > 0 ? `Closes in ${h.clock(left)}` : "Closing...");
@@ -136,12 +144,24 @@
       }
     }
     update();
-    el._gwTimer = setInterval(update, 80);
+    // Fast only while a name spins (and lands); otherwise a countdown needs just a few updates a second.
+    const spinsUntil = Math.max(0, ...slots.map((x) => (revealUntil[x.w.id] || 0) + 1600));
+    if (spinsUntil > h.now()) {
+      el._gwTimer = setInterval(() => {
+        update();
+        if (h.now() > spinsUntil) {
+          clearInterval(el._gwTimer);
+          el._gwTimer = setInterval(update, 250);
+        }
+      }, 80);
+    } else {
+      el._gwTimer = setInterval(update, 250);
+    }
 
     // Hide by ourselves once a finished giveaway has been shown long enough.
     if (s.status === "ended") {
-      const spinLeft = Math.max(0, ...winners.map((w) => (revealUntil[w.id] || 0) - Date.now()));
-      const wait = Math.max(ms(s.ended_at) + LINGER_MS - Date.now(), spinLeft + 6000);
+      const spinLeft = Math.max(0, ...winners.map((w) => (revealUntil[w.id] || 0) - h.now()));
+      const wait = Math.max(ms(s.ended_at) + LINGER_MS - h.now(), spinLeft + 6000);
       el._gwHide = setTimeout(() => {
         clearInterval(el._gwTimer);
         el.classList.remove("visible");

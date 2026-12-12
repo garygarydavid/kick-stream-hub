@@ -106,7 +106,7 @@
         countdown = setInterval(step, 1000);
       }
       if (ended && state.hide_at) {
-        const ms = Math.max(0, new Date(state.hide_at).getTime() - Date.now());
+        const ms = Math.max(0, new Date(state.hide_at).getTime() - h.now());
         hideTimer = setTimeout(() => {
           el.classList.remove("visible");
           el.innerHTML = "";

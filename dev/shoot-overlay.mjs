@@ -1,6 +1,7 @@
 // Screenshot the OBS overlay with fake data, no server needed.
 // Usage: node dev/shoot-overlay.mjs [fixtureName ...]   (default: every file in dev/fixtures/overlay)
-// A fixture is JSON: { "features": { "<widget>": <state> }, "tts": { "username", "voice", "text" } | null, "wait": ms }
+// A fixture is JSON: { "features": { "<widget>": <state> }, "tts": { "username", "voice", "text" } | null, "wait": ms,
+//   "serverOffsetMs": n }  (optional: the fake server's clock runs n ms ahead of this PC, sent in the Date header)
 // Pictures go to /tmp/shots/overlay-<fixture>.png at 1920x1080 over a fake busy game background.
 import { createRequire } from "node:module";
 import fs from "node:fs";
@@ -34,13 +35,18 @@ for (const name of names) {
   await page.route("**/*", async (route) => {
     const u = new URL(route.request().url());
     if (u.hostname.includes("jsdelivr")) {
-      return route.fulfill({ contentType: "text/javascript", body: "window.supabase={createClient:()=>({channel:()=>{const c={on:()=>c,subscribe:()=>c};return c;}})};" });
+      // Fake realtime: joins right away (like the real one) and never sends anything.
+      return route.fulfill({
+        contentType: "text/javascript",
+        body: "window.supabase={createClient:()=>({channel:()=>{const c={on:()=>c,subscribe:(cb)=>{setTimeout(()=>cb&&cb('SUBSCRIBED'),50);return c;}};return c;},removeChannel:async()=>'ok'})};",
+      });
     }
     if (u.hostname !== "hub.localhost") return route.abort();
-    if (u.pathname === "/api/overlay/config") return route.fulfill({ json: { volume: 80, supabaseUrl: "x", supabaseKey: "x", channel: "c" } });
-    if (u.pathname === "/api/overlay/state") return route.fulfill({ json: { features: fx.features || {} } });
-    if (u.pathname === "/api/overlay/next") return route.fulfill({ json: { item: null, volume: 80 } });
-    if (u.pathname.startsWith("/api/")) return route.fulfill({ json: {} });
+    const headers = fx.serverOffsetMs ? { Date: new Date(Date.now() + fx.serverOffsetMs).toUTCString() } : {};
+    if (u.pathname === "/api/overlay/config") return route.fulfill({ headers, json: { volume: 80, supabaseUrl: "x", supabaseKey: "x", channel: "c" } });
+    if (u.pathname === "/api/overlay/state") return route.fulfill({ headers, json: { features: fx.features || {} } });
+    if (u.pathname === "/api/overlay/next") return route.fulfill({ headers, json: { item: null, volume: 80 } });
+    if (u.pathname.startsWith("/api/")) return route.fulfill({ headers, json: {} });
     const file = path.join(PUB, u.pathname.endsWith("/") ? u.pathname + "index.html" : u.pathname);
     if (!file.startsWith(PUB) || !fs.existsSync(file)) return route.fulfill({ status: 404, body: "" });
     return route.fulfill({ contentType: TYPES[path.extname(file)] || "application/octet-stream", body: fs.readFileSync(file) });

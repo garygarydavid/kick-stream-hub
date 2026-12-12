@@ -171,6 +171,26 @@ describe("feature wiring", () => {
     expect(await daily.commands![0].run(ctx2, [], "")).toContain("already claimed");
   });
 
+  it("a giveaway winner typing !claim isn't told they already claimed their daily", async () => {
+    const pendingWin = (rows: unknown[]) => {
+      const q: any = { select: () => q, eq: () => q, gt: () => q, limit: async () => ({ data: rows, error: null }) };
+      return q;
+    };
+    const winner = fakeCtx({ daily_claim: { ok: false, error: "claimed", streak: 3 }, try_use_command: true });
+    winner.ctx.content = "!claim";
+    winner.ctx.sb.from = (t: string) => (expect(t).toBe("giveaway_winners"), pendingWin([{ id: 1 }]));
+    expect(await daily.commands![0].run(winner.ctx, [], "")).toBeNull();
+    const viewer = fakeCtx({ daily_claim: { ok: false, error: "claimed", streak: 3 }, try_use_command: true });
+    viewer.ctx.content = "!claim";
+    viewer.ctx.sb.from = () => pendingWin([]);
+    expect(await daily.commands![0].run(viewer.ctx, [], "")).toContain("already claimed");
+    // !daily never looks at giveaways.
+    const d = fakeCtx({ daily_claim: { ok: false, error: "claimed", streak: 3 }, try_use_command: true });
+    d.ctx.content = "!daily";
+    d.ctx.sb.from = () => { throw new Error("should not query"); };
+    expect(await daily.commands![0].run(d.ctx, [], "")).toContain("already claimed");
+  });
+
   it("nudges once when SQL says so, never on its own commands", async () => {
     const a = fakeCtx({ daily_nudge: 12 });
     await daily.onAnyMessage!(a.ctx);

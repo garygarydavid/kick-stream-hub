@@ -64,8 +64,8 @@
     box.innerHTML = vals.map((v, i) => `
       <div class="row tight poll-opt">
         <span class="opt-num">${i + 1}</span>
-        <input name="opt" maxlength="80" placeholder="Option ${i + 1}" value="${H.esc(v)}" />
-        <button type="button" class="small ghost danger poll-del" title="Remove" ${vals.length <= 2 ? "disabled" : ""}>✕</button>
+        <input name="opt" maxlength="80" placeholder="Option ${i + 1}" aria-label="Option ${i + 1}" value="${H.esc(v)}" />
+        <button type="button" class="small ghost danger poll-del" title="Remove" aria-label="Remove option ${i + 1}" ${vals.length <= 2 ? "disabled" : ""}>✕</button>
       </div>`).join("");
     root.querySelector("#poll-add").disabled = vals.length >= MAX;
   }
@@ -246,7 +246,8 @@
       } catch (err) {
         H.toast(err.message, true);
       }
-      load();
+      await load();
+      btn.disabled = Boolean(data.poll);
     });
     section.querySelector("#poll-live").addEventListener("click", (e) => {
       const what = e.target.dataset.act;
@@ -282,8 +283,8 @@
   function quickForm() {
     return `
       <form class="poll-quick" autocomplete="off">
-        <input name="q" maxlength="200" placeholder="Ask chat something…" />
-        <input name="opts" maxlength="400" value="${QUICK.yesno}" placeholder="Options, separated by commas" />
+        <input name="q" maxlength="200" placeholder="Ask chat something…" aria-label="Poll question" />
+        <input name="opts" maxlength="400" value="${QUICK.yesno}" placeholder="Options, separated by commas" aria-label="Poll options, separated by commas" />
         <div class="chip-row">
           <button type="button" class="small ghost" data-poll="preset" data-preset="yesno">Yes / No</button>
           <button type="button" class="small ghost" data-poll="preset" data-preset="one4">1 to 4</button>
@@ -311,12 +312,15 @@
           return;
         }
         if (what === "end") {
+          // Same request as the Polls tab: name the poll, so a tap on an old card can't end a newer poll.
+          const id = t.dataset.id ? Number(t.dataset.id) : null;
           t.disabled = true;
           try {
-            await H.api("/api/f/polls/end", { method: "POST", body: "{}" });
+            await H.api("/api/f/polls/end", { method: "POST", body: JSON.stringify({ id }) });
             H.toast("Poll ended. The result is in chat.");
           } catch (err) {
             H.toast(err.message, true);
+          } finally {
             t.disabled = false;
           }
         }
@@ -356,7 +360,7 @@
         ${bars(state, 3)}
         <p class="live-sub"><b class="hub-num" style="color:var(--text)">${H.fmt(state.total)}</b> vote${state.total === 1 ? "" : "s"}${state.options.length > 3 ? ` · top 3 of ${state.options.length} options` : ""}</p>
         <div class="row">
-          <button class="small" data-poll="end">End poll</button>
+          <button class="small" data-poll="end" data-id="${H.esc(state.id)}">End poll</button>
           <button class="small ghost" data-poll="tab">Open Polls</button>
         </div>`;
       if (state.ends_at) {
