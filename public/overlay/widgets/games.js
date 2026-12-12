@@ -1,5 +1,6 @@
 // games overlay widget: trivia / word race round (question, prize, countdown, then the winner),
 // plus short cards for big gamble wins and duel results. Uses window.HubOverlay.register (see overlay.js).
+// Look: v2 "Broadcast" (dev/DESIGN.md).
 (function () {
   const RESULT_MS = 10000; // round result stays ~10 s
   const EVENT_MS = 8000; // big win / duel cards stay ~8 s
@@ -15,46 +16,48 @@
   }
 
   function roundHint(r) {
-    if (r.kind === "trivia") return "Type your answer in chat!";
-    if (r.mode === "scramble") return "Unscramble it and type it in chat!";
-    return "First to type it in chat wins!";
+    if (r.kind === "trivia") return "Type your answer in chat";
+    if (r.mode === "scramble") return "Unscramble it in chat";
+    return "First to type it wins";
   }
 
-  const TAGS = { trivia: "blue", show: "purple", scramble: "pink" };
-  const ICONS = { trivia: "🧠", show: "⚡", scramble: "🔀" };
+  const pad2 = (n) => String(n ?? "").padStart(2, "0");
 
-  function roundTag(r) {
-    const k = r.kind === "trivia" ? "trivia" : TITLES[r.mode] ? r.mode : "show";
-    return { cls: TAGS[k], icon: ICONS[k] };
+  function head(tab, meta, right = "") {
+    return `<header class="v-head"><b class="v-tab">${tab}</b><span class="v-meta">${meta}</span><span class="v-spacer"></span>${right}</header>`;
   }
 
   function roundHtml(r, h) {
     const title = roundTitle(r);
-    const t = roundTag(r);
-    const prize = r.reward > 0 ? `<span class="games-prize hub-num">+${h.fmt(r.reward)} pts</span>` : "";
+    const prize = r.reward > 0 ? ` · <b class="games-prize">+${h.fmt(r.reward)}</b> pts` : "";
     if (r.status === "open") {
       const left = h.secondsLeft(r.ends_at);
-      const bigWord = r.kind === "word" ? " games-word" : "";
-      return `<div class="hub-card games-card games-round games-${t.cls}">
-        <div class="ov-head"><span class="hub-tag ${t.cls}">${t.icon} ${title}</span><span class="ov-spacer"></span>${prize}</div>
-        <div class="games-prompt${bigWord}">${h.esc(r.prompt)}</div>
-        <div class="games-timer"><div class="hub-bar games-bar"><i style="width:${pct(r, h)}%"></i></div>
-          <b class="ov-timer games-clock">${h.clock(left)}</b></div>
-        <div class="ov-foot games-hint">${roundHint(r)}</div>
-      </div>`;
+      const bigWord = r.kind === "word" ? " games-word v-display" : " v-title";
+      return `<section class="v-panel v-rule-left games-card games-round">
+        ${head(title, `${pad2(r.id)}${prize}`, `<b class="v-clock games-clock">${h.clock(left)}</b>`)}
+        <div class="v-body">
+          <div class="games-prompt${bigWord} v-stagger" style="--i:0">${h.esc(r.prompt)}</div>
+          <div class="v-bar games-bar v-stagger" style="--i:1"><i style="width:${pct(r, h)}%"></i></div>
+        </div>
+        <footer class="v-foot games-hint v-stagger" style="--i:2"><span class="v-meta">${roundHint(r)}</span></footer>
+      </section>`;
     }
     if (r.status === "won") {
-      return `<div class="hub-card gold games-card games-result games-win">
-        <div class="ov-head"><span class="hub-tag gold">🏆 ${title} winner</span><span class="ov-spacer"></span>${prize}</div>
-        <div class="games-winner">${h.esc(r.winner || "")}</div>
-        <div class="games-answer-line">Answer: <b class="games-answer">${h.esc(r.answer || "")}</b></div>
-      </div>`;
+      return `<section class="v-panel v-rule-left gold games-card games-result games-win">
+        ${head("Winner", `${title}${prize}`)}
+        <div class="v-paper-block games-winner-line v-stagger" style="--i:0">
+          <span class="v-meta">Winner</span><span class="games-winner v-display">${h.esc(r.winner || "")}</span></div>
+        <footer class="v-foot games-answer-line v-stagger" style="--i:1">
+          <span class="v-meta">Answer</span><b class="games-answer">${h.esc(r.answer || "")}</b></footer>
+      </section>`;
     }
-    return `<div class="hub-card muted games-card games-result games-timeout">
-      <div class="ov-head"><span class="hub-tag ghost">⏰ ${r.status === "timeout" ? "Time's up" : "Round over"}</span></div>
-      <div class="hub-muted games-was">The answer was</div>
-      <div class="games-winner games-answer">${h.esc(r.answer || "")}</div>
-    </div>`;
+    return `<section class="v-panel v-rule-left mute games-card games-result games-timeout">
+      ${head(r.status === "timeout" ? "Time" : "Over", `${title} · No winner`)}
+      <div class="v-body">
+        <span class="v-meta games-was v-stagger" style="--i:0">The answer was</span>
+        <div class="games-winner games-answer v-display v-stagger" style="--i:1">${h.esc(r.answer || "")}</div>
+      </div>
+    </section>`;
   }
 
   function pct(r, h) {
@@ -65,30 +68,35 @@
   }
 
   function eventHtml(e, h) {
-    if (e.kind === "duel") {
-      return `<div class="hub-card hot games-card games-event games-duel">
-        <div class="ov-head"><span class="hub-tag pink">⚔️ Duel</span></div>
-        <div class="games-event-line"><b>${h.esc(e.user)}</b> beat <b>${h.esc(e.other || "")}</b></div>
-        <div class="games-event-amount hub-num">+${h.fmt(e.amount)} pts</div>
-      </div>`;
-    }
-    return `<div class="hub-card gold games-card games-event games-bigwin">
-      <div class="ov-head"><span class="hub-tag gold">💰 Big win!</span></div>
-      <div class="games-event-line"><b>${h.esc(e.user)}</b> won a gamble</div>
-      <div class="games-event-amount hub-num">+${h.fmt(e.amount)} pts</div>
-    </div>`;
+    const duel = e.kind === "duel";
+    const line = duel
+      ? `<b>${h.esc(e.user)}</b> <span class="v-meta">beat</span> <b>${h.esc(e.other || "")}</b>`
+      : `<b>${h.esc(e.user)}</b> <span class="v-meta">won a gamble</span>`;
+    return `<section class="v-panel v-rule-left ${duel ? "heat games-duel" : "gold games-bigwin"} games-card games-event">
+      ${head(duel ? "Duel" : "Big win", duel ? "Result" : "Gamble")}
+      <div class="v-body games-event-body">
+        <div class="games-event-line v-stagger" style="--i:0">${line}</div>
+        <b class="games-event-amount v-big v-stagger" style="--i:1">+${h.fmt(e.amount)}<span class="v-meta">pts</span></b>
+      </div>
+    </section>`;
   }
 
   function render(el, state, h) {
     clearTimers(el);
     el.innerHTML = "";
     // Cards that were already on screen don't play their entrance again on a refresh.
-    const prevSeen = el._gamesSeen || new Set();
-    const seen = new Set();
+    // Each card keeps its own entrance start time, so a new card never replays (or cuts) the others'.
+    const prevSeen = el._gamesSeen || new Map();
+    const seen = new Map();
     el._gamesSeen = seen;
     const still = (box, key) => {
-      seen.add(key);
-      if (prevSeen.has(key) && box.firstElementChild) box.firstElementChild.classList.add("games-still");
+      const panel = box.firstElementChild;
+      const t0 = prevSeen.has(key) ? prevSeen.get(key) : performance.now();
+      seen.set(key, t0);
+      const elapsed = performance.now() - t0;
+      if (!panel || elapsed >= 1200) return;
+      panel.style.setProperty("--v-elapsed", `${Math.round(elapsed)}ms`);
+      panel.classList.add("v-enter");
     };
     if (!state) return;
     const now = h.now(); // server time (the OBS clock may be off)
@@ -109,10 +117,12 @@
             const bar = box.querySelector(".games-bar i");
             if (clock) {
               clock.textContent = h.clock(left);
-              clock.classList.toggle("games-hurry", left <= 5);
-              clock.classList.toggle("hurry", left <= 5);
+              clock.classList.toggle("urgent", left <= 10);
             }
-            if (bar) bar.style.width = pct(r, h) + "%";
+            if (bar) {
+              bar.style.width = pct(r, h) + "%";
+              bar.parentElement.classList.toggle("heat", left <= 10);
+            }
             if (left <= 0 && !ticked) {
               ticked = true;
               h.tick();
@@ -120,7 +130,7 @@
           }, 250);
           el._gamesTimers.push(t);
         } else {
-          el._gamesTimers.push(setTimeout(() => box.remove(), endedAt + RESULT_MS - now));
+          el._gamesTimers.push(setTimeout(() => h.wipeOut(box, () => box.remove()), endedAt + RESULT_MS - now));
         }
       }
     }
@@ -132,7 +142,7 @@
       box.innerHTML = eventHtml(e, h);
       still(box, `e${e.id}`);
       el.appendChild(box);
-      el._gamesTimers.push(setTimeout(() => box.remove(), shownUntil - now));
+      el._gamesTimers.push(setTimeout(() => h.wipeOut(box, () => box.remove()), shownUntil - now));
     }
   }
 
