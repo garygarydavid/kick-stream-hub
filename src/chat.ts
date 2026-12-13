@@ -68,7 +68,8 @@ export async function respondToChat(
   settings ??= await getSettings(sb);
   if (!settings.bot_enabled) return data?.awarded ? "awarded (bot disabled)" : "bot disabled";
   if (settings.ignored_usernames.includes(username.toLowerCase())) return "ignored user";
-  if (isBotSender(ev)) return "ignored bot";
+  // The streamer is never treated as a bot, whatever form Kick sends the name in.
+  if (!isBroadcaster && isBotSender(ev)) return "ignored bot";
 
   const badges = (ev.sender?.identity?.badges ?? []).map((b) => String(b.type || "").toLowerCase());
   const info: ChatInfo = {

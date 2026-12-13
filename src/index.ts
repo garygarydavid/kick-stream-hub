@@ -144,8 +144,14 @@ export async function handleWebhook(req: Request, env: Env, ctx: ExecutionContex
       }
       ctx.waitUntil(
         respondToChat(env, sb, body as ChatMessageEvent, rec, settings!)
-          .then((r) => console.log(`chat ${body?.sender?.username}: ${r}`))
-          .catch((e) => console.error("chat handling failed:", (e as Error).message)),
+          .then((r) => {
+            console.log(`chat ${body?.sender?.username}: ${r}`);
+            return noteLastChat(sb, body, r);
+          })
+          .catch((e) => {
+            console.error("chat handling failed:", (e as Error).message);
+            return noteLastChat(sb, body, `error: ${(e as Error).message}`);
+          }),
       );
     } else if (await recordKickEvent(sb, eventId, ev!)) {
       ctx.waitUntil(
@@ -159,6 +165,16 @@ export async function handleWebhook(req: Request, env: Env, ctx: ExecutionContex
     return json({ error: "temporary error, please retry" }, 500);
   }
   return json({ ok: true });
+}
+
+/** Keeps the outcome of the latest chat message in one kick_events row, for troubleshooting. */
+function noteLastChat(sb: ReturnType<typeof db>, body: any, result: string) {
+  const who = String(body?.sender?.username ?? "?").slice(0, 40);
+  const what = String(body?.content ?? "").slice(0, 40);
+  return sb
+    .from("kick_events")
+    .upsert({ message_id: "debug:last-chat", event_type: `${who} | ${what} | ${result}`.slice(0, 200), received_at: new Date().toISOString() })
+    .then(() => {}, () => {});
 }
 
 /** Turns a Kick webhook into the simple event shape features use. */
