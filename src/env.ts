@@ -11,4 +11,8 @@ export interface Env {
   KICK_CLIENT_SECRET: string;
   /** Fish Audio API key (Secret). */
   FISH_API_KEY: string;
+  /** Shared with the TEN game Worker (Secret): signs "Sign in with Kick" tickets. See tenlink.ts. */
+  TEN_LINK_SECRET?: string;
+  /** Optional: origins TEN runs on, comma separated (default in tenlink.ts). */
+  TEN_ORIGINS?: string;
 }

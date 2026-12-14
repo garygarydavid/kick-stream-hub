@@ -36,12 +36,12 @@ export async function pkceChallenge(verifier: string): Promise<string> {
   return b64url(hash);
 }
 
-export function authorizeUrl(clientId: string, redirectUri: string, state: string, challenge: string): string {
+export function authorizeUrl(clientId: string, redirectUri: string, state: string, challenge: string, scopes: string[] = KICK_SCOPES): string {
   const p = new URLSearchParams({
     response_type: "code",
     client_id: clientId,
     redirect_uri: redirectUri,
-    scope: KICK_SCOPES.join(" "),
+    scope: scopes.join(" "),
     code_challenge: challenge,
     code_challenge_method: "S256",
     state,

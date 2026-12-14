@@ -5,6 +5,7 @@ import type { KickEvent } from "./features/types";
 import { json } from "./http";
 import { handleApi, redirectUri } from "./api";
 import { handleOverlay } from "./overlay";
+import { TEN_STATE_PREFIX, handleTenCallback, handleTenStart } from "./tenlink";
 import { recordChatMessage, respondToChat, type ChatMessageEvent } from "./chat";
 import {
   deleteSubscriptions,
@@ -32,7 +33,12 @@ export default {
     }
 
     if (path === "/webhooks/kick" && req.method === "POST") return handleWebhook(req, env, ctx);
-    if (path === "/auth/kick/callback") return handleKickCallback(req, env);
+    if (path === "/auth/ten/start") return handleTenStart(req, env);
+    if (path === "/auth/kick/callback") {
+      // "Sign in with Kick" for the TEN game shares this redirect URI (see tenlink.ts).
+      if ((url.searchParams.get("state") || "").startsWith(TEN_STATE_PREFIX)) return handleTenCallback(req, env);
+      return handleKickCallback(req, env);
+    }
     if (path.startsWith("/api/overlay/")) {
       try {
         return await handleOverlay(req, env, path);
