@@ -7,14 +7,27 @@ import { authorizeUrl, exchangeCode, getMe, pkceChallenge, randomString } from "
  * Kick client secret stays here and the registered redirect URI (/auth/kick/callback) is reused.
  *
  *   TEN  -> GET /auth/ten/start?ret=<TEN page>  -> Kick login (scope user:read only)
- *   Kick -> GET /auth/kick/callback?state=ten.* -> handleTenCallback -> <TEN origin>/#kick=<ticket>
+ *   Kick -> GET /auth/kick/callback (verifier marked TEN~<n>~) -> handleTenCallback -> <TEN origin>/#kick=<ticket>
  *
  * The Kick token is only used to read who logged in, then dropped (never stored).
  * Ticket: base64url(JSON {id, name, exp, n}) + "." + base64url(HMAC-SHA256(TEN_LINK_SECRET, first part)),
  * valid 5 minutes. TEN checks it with the same secret (ten-arena src/server/kickauth.js).
  */
 
-export const TEN_STATE_PREFIX = "ten.";
+// The state Kick sees looks exactly like the channel-connect one (32 random base64url chars).
+// A TEN login is marked in the stored PKCE verifier instead: "TEN~<origin index>~<random>"
+// ("~" is allowed in a verifier and never appears in randomString output).
+const TEN_VERIFIER = /^TEN~(\d+)~/;
+export function tenOriginIndex(verifier: string | null | undefined): number {
+  const m = TEN_VERIFIER.exec(verifier || "");
+  return m ? Number(m[1]) : -1;
+}
+/** Is this callback state a TEN login? (one lookup in oauth_states) */
+export async function isTenLogin(env: Env, state: string): Promise<boolean> {
+  if (!state) return false;
+  const { data } = await db(env).from("oauth_states").select("code_verifier").eq("state", state).maybeSingle();
+  return tenOriginIndex(data?.code_verifier) >= 0;
+}
 const DEFAULT_TEN_ORIGINS = "https://ten-arena.ggary.workers.dev,http://localhost:8130";
 const TICKET_MS = 5 * 60_000;
 
@@ -72,22 +85,25 @@ export async function handleTenStart(req: Request, env: Env): Promise<Response> 
   if (!env.TEN_LINK_SECRET) return page(503, "TEN_LINK_SECRET is not set on the hub yet.");
 
   // Which allowed origin to send the player back to rides in the state (no schema change).
-  const state = `${TEN_STATE_PREFIX}${idx}.${randomString(24)}`;
-  const verifier = randomString(48);
+  const state = randomString(24);
+  const verifier = `TEN~${idx}~${randomString(48)}`;
   const sb = db(env);
   const { error } = await sb.from("oauth_states").insert({ state, code_verifier: verifier });
   if (error) return page(500, "Could not start the Kick login. Try again.");
   const redirect = `${url.origin}/auth/kick/callback`; // the redirect URI already registered with Kick
-  return Response.redirect(authorizeUrl(env.KICK_CLIENT_ID, redirect, state, await pkceChallenge(verifier), ["user:read"]), 302);
+  // ?scopes=full asks for the same scopes as the channel connect (troubleshooting only).
+  const scopes = url.searchParams.get("scopes") === "full" ? undefined : ["user:read"];
+  return Response.redirect(authorizeUrl(env.KICK_CLIENT_ID, redirect, state, await pkceChallenge(verifier), scopes), 302);
 }
 
-/** /auth/kick/callback when state starts with "ten." */
+/** /auth/kick/callback for a TEN login (its stored verifier is marked TEN~<origin index>~) */
 export async function handleTenCallback(req: Request, env: Env): Promise<Response> {
   const url = new URL(req.url);
   const state = url.searchParams.get("state") || "";
-  const idx = Number(state.slice(TEN_STATE_PREFIX.length).split(".")[0]);
-  const origin = Number.isInteger(idx) ? tenOrigins(env)[idx] : undefined;
-  if (!origin) return page(400, "Unknown game. Start Sign in with Kick from the game again.");
+  const sb = db(env);
+  const { data: row } = await sb.from("oauth_states").select("*").eq("state", state).maybeSingle();
+  const origin = row ? tenOrigins(env)[tenOriginIndex(row.code_verifier)] : undefined;
+  if (!origin) return page(400, "Login link expired or unknown game. Start Sign in with Kick from the game again.");
   const ret = `${origin}/`;
   const fail = (msg: string) => Response.redirect(`${ret}#kick_error=${encodeURIComponent(msg)}`, 302);
 
@@ -96,9 +112,6 @@ export async function handleTenCallback(req: Request, env: Env): Promise<Respons
   const code = url.searchParams.get("code");
   if (!code) return fail("KICK LOGIN FAILED");
 
-  const sb = db(env);
-  const { data: row } = await sb.from("oauth_states").select("*").eq("state", state).maybeSingle();
-  if (!row) return fail("LOGIN LINK EXPIRED, TRY AGAIN");
   await sb.from("oauth_states").delete().eq("state", state);
 
   try {

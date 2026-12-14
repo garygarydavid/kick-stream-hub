@@ -77,26 +77,30 @@ describe("TEN sign in with Kick", () => {
     expect(loc.searchParams.get("scope")).toBe("user:read");
     expect(loc.searchParams.get("redirect_uri")).toBe(`${HUB}/auth/kick/callback`);
     const st = loc.searchParams.get("state")!;
-    expect(st.startsWith("ten.0.")).toBe(true);
+    // looks exactly like the channel-connect state: 32 base64url chars, no TEN marker
+    expect(st).toMatch(/^[A-Za-z0-9_-]{32}$/);
     expect(state.rows.has(st)).toBe(true);
+    expect(state.rows.get(st)!.code_verifier).toMatch(/^TEN~0~[A-Za-z0-9_-]{64}$/);
+    const full = new URL((await call(`/auth/ten/start?scopes=full&ret=${encodeURIComponent("https://ten-arena.ggary.workers.dev/")}`)).headers.get("Location")!);
+    expect(full.searchParams.get("scope")).toBe("user:read channel:read chat:write events:subscribe");
   });
 
   it("callback returns a signed ticket to TEN and stores no token", async () => {
-    state.rows.set("ten.1.abc", { state: "ten.1.abc", code_verifier: "ver" });
+    state.rows.set("abc", { state: "abc", code_verifier: "TEN~1~ver" });
     const seen: string[] = [];
     vi.stubGlobal("fetch", async (input: any, init?: any) => {
       const u = String(input);
       seen.push(u);
       if (u.endsWith("/oauth/token")) {
         const body = new URLSearchParams(init.body);
-        expect(body.get("code_verifier")).toBe("ver");
+        expect(body.get("code_verifier")).toBe("TEN~1~ver");
         expect(body.get("redirect_uri")).toBe(`${HUB}/auth/kick/callback`);
         return new Response(JSON.stringify({ access_token: "tok", expires_in: 3600 }));
       }
       if (u.endsWith("/public/v1/users")) return new Response(JSON.stringify({ data: [{ user_id: 99, name: "SomeViewer" }] }));
       return new Response("no", { status: 404 });
     });
-    const r = await call("/auth/kick/callback?code=c&state=ten.1.abc");
+    const r = await call("/auth/kick/callback?code=c&state=abc");
     expect(r.status).toBe(302);
     const loc = r.headers.get("Location")!;
     expect(loc.startsWith("http://localhost:8130/#kick=")).toBe(true);
@@ -105,19 +109,20 @@ describe("TEN sign in with Kick", () => {
     expect(t.exp - Date.now()).toBeGreaterThan(4 * 60_000);
     expect(t.exp - Date.now()).toBeLessThanOrEqual(5 * 60_000);
     expect(typeof t.n).toBe("string");
-    expect(state.rows.has("ten.1.abc")).toBe(false);
+    expect(state.rows.has("abc")).toBe(false);
     expect(state.tables).not.toContain("kick_connection");
     expect(seen.length).toBe(2);
   });
 
   it("callback: expired state, cancel, missing secret", async () => {
-    let r = await call("/auth/kick/callback?code=c&state=ten.0.gone");
-    expect(r.headers.get("Location")).toMatch(/^https:\/\/ten-arena\.ggary\.workers\.dev\/#kick_error=/);
-    r = await call("/auth/kick/callback?error=access_denied&state=ten.0.x");
+    state.rows.set("x", { state: "x", code_verifier: "TEN~0~v" });
+    let r = await call("/auth/kick/callback?error=access_denied&state=x");
     expect(r.headers.get("Location")).toContain("#kick_error=KICK%20LOGIN%20CANCELLED");
-    r = await call("/auth/kick/callback?code=c&state=ten.0.x", { ...env, TEN_LINK_SECRET: undefined });
+    state.rows.set("y", { state: "y", code_verifier: "TEN~0~v" });
+    r = await call("/auth/kick/callback?code=c&state=y", { ...env, TEN_LINK_SECRET: undefined });
     expect(r.status).toBe(503);
-    r = await call("/auth/kick/callback?code=c&state=ten.7.x");
+    state.rows.set("z", { state: "z", code_verifier: "TEN~7~v" });
+    r = await call("/auth/kick/callback?code=c&state=z");
     expect(r.status).toBe(400);
   });
 
