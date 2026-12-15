@@ -121,6 +121,17 @@ Viewer commands: `!daily` (or `!claim`), `!streak`, `!shield`, `!rank`, `!leader
 Follows, subs, gifted subs and kicks now feed the hype meter (Kick starts sending them within 15 minutes,
 or right away if you press **Re-check chat events** on the dashboard).
 
+## 8. TEN wins pay channel points
+
+When a viewer signed in with Kick wins a match of the game TEN against another real player, TEN
+calls `POST /api/ten/win` (signed with `TEN_LINK_SECRET`). The bot pays them points (default 500,
+setting `ten_win_points`; ledger reason "TEN win") and congratulates them in chat.
+
+1. In Supabase **SQL Editor**, run `016_ten_wins.sql` (paste, Run, wait for Success).
+2. Nothing else: `TEN_LINK_SECRET` is already set for Sign in with Kick. Points follow
+   **points enabled**, chat follows **bot enabled**. One payout per match, at most 20 paid wins per
+   viewer per hour.
+
 ## Troubleshooting
 
 - **Dashboard says "not allowed"**: `ADMIN_EMAIL` must match your Supabase login email exactly.

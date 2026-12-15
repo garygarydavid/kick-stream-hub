@@ -54,6 +54,7 @@ const SETTING_FIELDS: Record<string, "bool" | "int" | "list" | "text"> = {
   tts_blocked_words: "list",
   tts_volume: "int",
   fish_model: "text",
+  ten_win_points: "int", // 016_ten_wins.sql: points per TEN win
 };
 
 export function cleanSettings(body: any): Record<string, unknown> {

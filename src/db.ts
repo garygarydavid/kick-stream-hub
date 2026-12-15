@@ -34,6 +34,8 @@ export interface Settings {
   multiplier_reason: string | null;
   is_live: boolean;
   live_since: string | null;
+  // 016 (TEN wins): points per TEN match won (missing before the migration)
+  ten_win_points?: number;
 }
 
 export async function getSettings(sb: SupabaseClient): Promise<Settings> {

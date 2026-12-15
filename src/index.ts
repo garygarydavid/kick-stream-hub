@@ -6,6 +6,7 @@ import { json } from "./http";
 import { handleApi, redirectUri } from "./api";
 import { handleOverlay } from "./overlay";
 import { isTenLogin, handleTenCallback, handleTenStart } from "./tenlink";
+import { handleTenWin } from "./tenwin";
 import { recordChatMessage, respondToChat, type ChatMessageEvent } from "./chat";
 import {
   deleteSubscriptions,
@@ -34,6 +35,7 @@ export default {
 
     if (path === "/webhooks/kick" && req.method === "POST") return handleWebhook(req, env, ctx);
     if (path === "/auth/ten/start") return handleTenStart(req, env);
+    if (path === "/api/ten/win") return handleTenWin(req, env); // a TEN match won by a Kick viewer (tenwin.ts)
     if (path === "/auth/kick/callback") {
       // "Sign in with Kick" for the TEN game shares this redirect URI (see tenlink.ts).
       if (await isTenLogin(env, url.searchParams.get("state") || "")) return handleTenCallback(req, env);
