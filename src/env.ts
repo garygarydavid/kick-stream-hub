@@ -9,6 +9,8 @@ export interface Env {
   ADMIN_EMAIL: string;
   KICK_CLIENT_ID: string;
   KICK_CLIENT_SECRET: string;
+  /** Optional: Kick chatroom id. When set, the OBS overlay also reads Kick's live chat (see overlay/livechat.js). */
+  KICK_CHATROOM_ID?: string;
   /** Fish Audio API key (Secret). */
   FISH_API_KEY: string;
   /** Shared with the TEN game Worker (Secret): signs "Sign in with Kick" tickets. See tenlink.ts. */

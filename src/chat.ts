@@ -92,6 +92,38 @@ export async function respondToChat(
   }
 }
 
+/** Keeps the outcome of the latest chat message in one kick_events row, for troubleshooting. */
+export async function noteLastChat(sb: SupabaseClient, body: any, result: string, id = "debug:last-chat"): Promise<void> {
+  const who = String(body?.sender?.username ?? "?").slice(0, 40);
+  const what = String(body?.content ?? "").slice(0, 40);
+  const age = Math.round((Date.now() - Date.parse(body?.created_at ?? "")) / 1000);
+  const late = Number.isFinite(age) ? ` | ${age}s after it was sent` : "";
+  try {
+    await sb
+      .from("kick_events")
+      .upsert({ message_id: id, event_type: `${who} | ${what} | ${result.slice(0, 80)}${late}`.slice(0, 200), received_at: new Date().toISOString() });
+  } catch {
+    // Troubleshooting only.
+  }
+}
+
+/** Kick's live chat (what kick.com itself uses) has its own message shape; this turns it into the webhook's. */
+export function fromLiveChat(raw: any, broadcasterId: number): ChatMessageEvent | null {
+  const id = raw?.id;
+  const userId = Number(raw?.sender?.id);
+  const username = raw?.sender?.username;
+  if (typeof id !== "string" || !/^[\w-]{8,64}$/.test(id) || !Number.isSafeInteger(userId) || userId <= 0) return null;
+  if (typeof username !== "string" || !username || typeof raw.content !== "string") return null;
+  const badges = Array.isArray(raw.sender.identity?.badges) ? raw.sender.identity.badges : [];
+  return {
+    message_id: id,
+    broadcaster: { user_id: broadcasterId, username: null },
+    sender: { user_id: userId, username: username.slice(0, 60), identity: { badges } },
+    content: raw.content.slice(0, 1000),
+    created_at: String(raw.created_at ?? ""),
+  };
+}
+
 /** Handles one chat message from Kick: gives points, then runs any command. */
 export async function handleChatMessage(
   env: Env,

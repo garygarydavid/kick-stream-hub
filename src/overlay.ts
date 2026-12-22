@@ -2,12 +2,13 @@ import type { Env } from "./env";
 import { db, getSettings } from "./db";
 import { json } from "./http";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { sendChat } from "./kick";
+import { getConnection, sendChat } from "./kick";
+import { fromLiveChat, noteLastChat, recordChatMessage, respondToChat } from "./chat";
 import { claimNext, fishSpeak, type TtsRequest } from "./tts";
 import { allOverlayStates, runTicks } from "./features/core";
 
 /** Routes used by the OBS overlay. They are protected by the secret key in the overlay link. */
-export async function handleOverlay(req: Request, env: Env, path: string): Promise<Response> {
+export async function handleOverlay(req: Request, env: Env, path: string, ctx: ExecutionContext): Promise<Response> {
   const url = new URL(req.url);
   const key = url.searchParams.get("key") || "";
   const sb = db(env);
@@ -21,7 +22,34 @@ export async function handleOverlay(req: Request, env: Env, path: string): Promi
       channel: `overlay-${settings.overlay_key}`,
       volume: settings.tts_volume,
       paused: settings.tts_paused,
+      chatroomId: env.KICK_CHATROOM_ID || null,
     });
+  }
+
+  /**
+   * A chat message the overlay read from Kick's live chat. Kick's webhooks can run many minutes late;
+   * whichever copy arrives first is handled, the other one is a duplicate.
+   */
+  if (path === "/api/overlay/chat" && req.method === "POST") {
+    if (!env.KICK_CHATROOM_ID) return json({ error: "live chat is off" }, 404);
+    const raw: any = await req.json().catch(() => null);
+    if (String(raw?.chatroom_id) !== env.KICK_CHATROOM_ID) return json({ ok: true, ignored: "other channel" });
+    const conn = await getConnection(sb);
+    if (!conn?.broadcaster_user_id) return json({ ok: true, ignored: "Kick not connected" });
+    const ev = fromLiveChat(raw, Number(conn.broadcaster_user_id));
+    if (!ev) return json({ error: "bad message" }, 400);
+    const rec = await recordChatMessage(sb, ev.message_id, ev);
+    if (rec.done) return json({ ok: true, ignored: rec.reason });
+    ctx.waitUntil(
+      respondToChat(env, sb, ev, rec, settings).then(
+        (r) => noteLastChat(sb, ev, `live: ${r}`),
+        (e) => {
+          console.error("live chat handling failed:", (e as Error).message);
+          return noteLastChat(sb, ev, `live error: ${(e as Error).message}`);
+        },
+      ),
+    );
+    return json({ ok: true });
   }
 
   /** Current state of every stage 3 widget (polls, predictions...). */
