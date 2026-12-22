@@ -431,6 +431,7 @@ async function start() {
   const cfg = await call("/api/overlay/config");
   volume = cfg.volume / 100;
   connect(cfg);
+  if (cfg.chatroomId) window.HubLiveChat?.start(cfg.chatroomId, (msg) => call("/api/overlay/chat", { method: "POST", body: JSON.stringify(msg) }));
   tryNext();
   loadWidgetStates();
   lastResync = Date.now();

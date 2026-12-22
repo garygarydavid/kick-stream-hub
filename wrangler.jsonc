@@ -8,6 +8,9 @@
   "compatibility_flags": ["nodejs_compat"],
   // Keep the variables you set in the Cloudflare dashboard when deploying.
   "keep_vars": true,
+  // Public id of gary's Kick chatroom: lets the OBS overlay read live chat directly, because Kick's
+  // webhooks can run many minutes late. Remove it to go back to webhooks only.
+  "vars": { "KICK_CHATROOM_ID": "72124" },
   "assets": {
     "directory": "./public",
     "binding": "ASSETS",

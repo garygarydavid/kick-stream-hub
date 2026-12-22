@@ -7,7 +7,7 @@ import { handleApi, redirectUri } from "./api";
 import { handleOverlay } from "./overlay";
 import { isTenLogin, handleTenCallback, handleTenStart } from "./tenlink";
 import { handleTenWin } from "./tenwin";
-import { recordChatMessage, respondToChat, type ChatMessageEvent } from "./chat";
+import { noteLastChat, recordChatMessage, respondToChat, type ChatMessageEvent } from "./chat";
 import {
   deleteSubscriptions,
   ensureSubscriptions,
@@ -43,7 +43,7 @@ export default {
     }
     if (path.startsWith("/api/overlay/")) {
       try {
-        return await handleOverlay(req, env, path);
+        return await handleOverlay(req, env, path, ctx);
       } catch (e) {
         console.error(e);
         return json({ error: (e as Error).message }, 500);
@@ -145,9 +145,11 @@ export async function handleWebhook(req: Request, env: Env, ctx: ExecutionContex
       return json({ ok: true, ignored: "other channel" });
     }
     if (isChat) {
-      const rec = await recordChatMessage(sb, eventId, body as ChatMessageEvent);
+      // Keyed by the chat message's own id, so a message the overlay already sent us counts only once.
+      const rec = await recordChatMessage(sb, String(body?.message_id || eventId), body as ChatMessageEvent);
       if (rec.done) {
         console.log(`chat ${body?.sender?.username}: ${rec.reason}`);
+        if (rec.reason === "duplicate" && env.KICK_CHATROOM_ID) ctx.waitUntil(noteLastChat(sb, body, "already handled", "debug:last-duplicate"));
         return json({ ok: true });
       }
       ctx.waitUntil(
@@ -173,16 +175,6 @@ export async function handleWebhook(req: Request, env: Env, ctx: ExecutionContex
     return json({ error: "temporary error, please retry" }, 500);
   }
   return json({ ok: true });
-}
-
-/** Keeps the outcome of the latest chat message in one kick_events row, for troubleshooting. */
-function noteLastChat(sb: ReturnType<typeof db>, body: any, result: string) {
-  const who = String(body?.sender?.username ?? "?").slice(0, 40);
-  const what = String(body?.content ?? "").slice(0, 40);
-  return sb
-    .from("kick_events")
-    .upsert({ message_id: "debug:last-chat", event_type: `${who} | ${what} | ${result}`.slice(0, 200), received_at: new Date().toISOString() })
-    .then(() => {}, () => {});
 }
 
 /** Turns a Kick webhook into the simple event shape features use. */
