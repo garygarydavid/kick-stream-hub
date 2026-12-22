@@ -39,6 +39,7 @@ vi.mock("../src/db", () => {
 
 import { fromLiveChat } from "../src/chat";
 import { handleOverlay } from "../src/overlay";
+import { findSocketUrl } from "../src/livechat";
 import { handleWebhook } from "../src/index";
 
 const env = { KICK_CHATROOM_ID: "72124", SUPABASE_URL: "https://x", SUPABASE_SECRET_KEY: "s" } as any;
@@ -106,5 +107,35 @@ describe("live chat through the overlay", () => {
   it("rejects messages without a usable sender", () => {
     expect(fromLiveChat(live({ sender: { id: "x", username: "a" } }), 100)).toBeNull();
     expect(fromLiveChat(null, 100)).toBeNull();
+  });
+});
+
+describe("live chat connection", () => {
+  const CLIENT = "3fa85f64-5717-4562-b3fc-2c963f66afa6";
+  const get = (what: string, init: RequestInit = {}, client = CLIENT, key = "k") =>
+    handleOverlay(new Request(`https://x/api/overlay/live-chat/${what}?client=${client}&key=${key}`, init), env, `/api/overlay/live-chat/${what}`, {} as any);
+
+  it("gets a guest token from Kick", async () => {
+    const f = vi.fn(async (_u: any, _i?: any) => Response.json({ data: { token: "jwt" } }));
+    vi.stubGlobal("fetch", f);
+    expect(await (await get("token", { method: "POST" })).json()).toEqual({ token: "jwt" });
+    expect(f.mock.calls[0][0]).toBe("https://web.kick.com/api/v1/realtime/auth/connection");
+    expect(JSON.parse(f.mock.calls[0][1].body)).toEqual({ client_id: CLIENT });
+  });
+  it("answers 502 and notes why when Kick refuses", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("no", { status: 403 })));
+    expect((await get("token", { method: "POST" })).status).toBe(502);
+    expect(state.notes.at(-1)).toMatchObject({ message_id: "debug:live-chat", event_type: "Kick realtime/auth/connection answered 403" });
+  });
+  it("needs the overlay key and a proper client id", async () => {
+    expect((await get("token", { method: "POST" }, CLIENT, "nope")).status).toBe(403);
+    expect((await get("token", { method: "POST" }, "../x")).status).toBe(400);
+  });
+  it("only accepts socket addresses on Kick's hosts", () => {
+    const at = (u: string) => findSocketUrl({ data: { connections: [{ provider: "centrifugo", credentials: { x: 1, url: u } }] } });
+    expect(at("wss://realtime.us-west-2.platform.kick.com/connection/websocket")).toContain("us-west-2");
+    expect(at("wss://evil.com/?a=.kick.com")).toBeNull();
+    expect(at("https://web.kick.com")).toBeNull();
+    expect(findSocketUrl(null)).toBeNull();
   });
 });
