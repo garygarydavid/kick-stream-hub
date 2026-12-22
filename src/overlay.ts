@@ -4,6 +4,7 @@ import { json } from "./http";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getConnection, sendChat } from "./kick";
 import { fromLiveChat, noteLastChat, recordChatMessage, respondToChat } from "./chat";
+import { isClientId, liveChatToken, openLiveChat } from "./livechat";
 import { claimNext, fishSpeak, type TtsRequest } from "./tts";
 import { allOverlayStates, runTicks } from "./features/core";
 
@@ -24,6 +25,27 @@ export async function handleOverlay(req: Request, env: Env, path: string, ctx: E
       paused: settings.tts_paused,
       chatroomId: env.KICK_CHATROOM_ID || null,
     });
+  }
+
+  // The overlay's connection to Kick's live chat: a guest token, the socket itself, and how it is going.
+  if (path.startsWith("/api/overlay/live-chat/")) {
+    if (!env.KICK_CHATROOM_ID) return json({ error: "live chat is off" }, 404);
+    if (path.endsWith("/status") && req.method === "POST") {
+      const body: any = await req.json().catch(() => ({}));
+      await noteLiveChat(sb, String(body.status ?? ""));
+      return json({ ok: true });
+    }
+    const client = url.searchParams.get("client") || "";
+    if (!isClientId(client)) return json({ error: "bad client id" }, 400);
+    try {
+      if (path.endsWith("/token") && req.method === "POST") return json({ token: await liveChatToken(client) });
+      if (path.endsWith("/socket") && req.headers.get("Upgrade")?.toLowerCase() === "websocket") return await openLiveChat(client);
+    } catch (e) {
+      const msg = (e as Error).message;
+      console.error("live chat:", msg);
+      await noteLiveChat(sb, msg);
+      return json({ error: msg }, 502);
+    }
   }
 
   /**
@@ -119,6 +141,14 @@ export async function handleOverlay(req: Request, env: Env, path: string, ctx: E
   }
 
   return json({ error: "Not found" }, 404);
+}
+
+/** Keeps the state of the overlay's live chat connection in one kick_events row, for troubleshooting. */
+async function noteLiveChat(sb: SupabaseClient, status: string) {
+  await sb
+    .from("kick_events")
+    .upsert({ message_id: "debug:live-chat", event_type: status.slice(0, 200), received_at: new Date().toISOString() })
+    .then(() => {}, () => {});
 }
 
 /** Marks a playing message failed and gives the points back. Does nothing if it already stopped playing. */
