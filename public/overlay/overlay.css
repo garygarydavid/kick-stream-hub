@@ -26,6 +26,7 @@ html, body {
   max-width: 752px;
   transform: translateX(-50%);
   visibility: hidden;
+  text-shadow: var(--v-shadow);
 }
 .tts.show, .tts.leave { visibility: visible; }
 
@@ -36,8 +37,9 @@ html, body {
   gap: 14px;
   min-width: 0;
   padding: 0 20px 0 24px;
-  background: var(--v-signal);
+  background: rgba(83, 252, 24, 0.88);
   color: var(--v-ink);
+  text-shadow: none;
 }
 .tts-user {
   overflow: hidden;

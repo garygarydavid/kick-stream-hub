@@ -49,7 +49,7 @@ left line. Keep anything you add on that line too.
 
 | Class | What it is |
 |---|---|
-| `.v-panel` | An 88% ink panel with the 45° cut in the top-right corner. It sets `--v-accent`. |
+| `.v-panel` | A 66% ink panel with the 45° cut in the top-right corner. It sets `--v-accent`. |
 | `.v-panel.gold/.heat/.paper/.mute` | The state colour. The tab follows it. |
 | `.v-head` | The 40px header row with a 1px rule underneath. |
 | `.v-tab` (`.signal .heat .gold .paper .mute`) | The coloured block at the top left, with Barlow 700 ink text. Its colour comes from the panel state by default. |

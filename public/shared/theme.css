@@ -183,14 +183,15 @@
   --v-ink-2: rgba(244, 241, 234, 0.12); /* inset areas, bar tracks, option boxes */
   --v-rule: rgba(244, 241, 234, 0.14); /* 1px lines */
   --v-paper: #f1ede4;          /* main text, and the rare light emphasis block */
-  --v-mute: #b3afa5;           /* secondary text: readable even with a bright game behind the panel */
+  --v-mute: #cbc7bd;           /* secondary text: readable even with a bright game behind the panel */
   --v-signal: #53fc18;         /* Kick green: live / open / active. Text on it is ink. */
   --v-heat: #ff5b1f;           /* urgency, hype, last 10 s, losing side */
   --v-gold: #d9b25f;           /* winner / #1 / rewards only */
   --v-cool: #7aa7ff;           /* 4th outcome colour only */
   --v-side-a: var(--v-signal);
   --v-side-b: var(--v-heat);
-  --v-panel-bg: rgba(13, 13, 12, 0.88); /* the game shows through a little; text keeps its contrast */
+  --v-panel-bg: rgba(13, 13, 12, 0.66); /* see-through: the game stays visible behind every panel */
+  --v-shadow: 0 1px 3px rgba(0, 0, 0, 0.7); /* on light text, keeps it readable over a bright game */
 
   /* Type */
   --v-display: "Barlow Condensed", "Arial Narrow", sans-serif;
@@ -225,6 +226,7 @@
   position: relative;
   background: var(--v-panel-bg);
   color: var(--v-paper);
+  text-shadow: var(--v-shadow);
   font-family: var(--v-text);
   font-weight: 500;
   line-height: 1.25;
@@ -257,6 +259,7 @@
   padding: 0 16px 0 var(--v-pad); /* label starts on the content edge */
   background: var(--v-accent, var(--v-signal));
   color: var(--v-ink);
+  text-shadow: none;
   font-family: var(--v-display);
   font-weight: 700;
   font-size: 24px;
@@ -389,10 +392,10 @@
   line-height: 1;
   color: var(--v-paper);
 }
-.v-optno.lead { background: var(--v-paper); color: var(--v-ink); }
-.v-optno.win { background: var(--v-gold); color: var(--v-ink); }
+.v-optno.lead { background: var(--v-paper); color: var(--v-ink); text-shadow: none; }
+.v-optno.win { background: var(--v-gold); color: var(--v-ink); text-shadow: none; }
 /* Paper block: the single most important line of a widget (winner, result). Ink text. */
-.v-paper-block { background: var(--v-paper); color: var(--v-ink); }
+.v-paper-block { background: var(--v-paper); color: var(--v-ink); text-shadow: none; }
 .v-paper-block .v-meta { color: var(--v-ink); opacity: 0.72; }
 .v-paper-block + .v-foot { margin-top: 0; border-top: 0; }
 /* Small geometric mark (■) instead of emoji */
