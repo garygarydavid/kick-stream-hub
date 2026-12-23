@@ -14,93 +14,112 @@ html, body {
 }
 *, *::before, *::after { box-sizing: border-box; }
 
-/* ---------- TTS card (v2): the most-seen element ----------
-   Bottom centre, in the lane between the 520px side columns. Tab holds the label and the audio meter. */
+/* ---------- TTS popup: the most-seen element ----------
+   A dialogue box, like a character talking in a game: nameplate (who), voice, then the message.
+   Bottom centre, in the lane between the side columns, and only as wide as its text (sized in overlay.js). */
 .tts {
   position: absolute;
   left: 50%;
-  bottom: 72px;
+  bottom: 40px;
   z-index: 5;
   width: max-content;
-  min-width: 560px;
-  max-width: 800px;
+  max-width: 752px;
   transform: translateX(-50%);
   visibility: hidden;
+  text-shadow: var(--v-shadow);
 }
 .tts.show, .tts.leave { visibility: visible; }
-/* The enter is a keyframe sequence that restarts for every message (overlay.js re-adds .show). */
-.tts.show { animation: v-wipe-in var(--v-t-wipe) var(--v-ease) calc(var(--v-t-rule) - 40ms) both; }
-.tts.show::before { animation: v-rule-draw var(--v-t-rule) var(--v-ease) both; }
-.tts.show .tts-user, .tts.show .tts-text { animation: v-row-in 240ms var(--v-ease) both; }
-.tts.show .tts-user { animation-delay: calc(var(--v-t-rule) + 120ms); }
-.tts.show .tts-text { animation-delay: calc(var(--v-t-rule) + 120ms + var(--v-stagger)); }
-.tts.leave { animation: v-wipe-out var(--v-t-out) cubic-bezier(0.4, 0, 0.8, 0.2) both; }
 
-.tts .v-head { gap: 20px; }
-.tts .v-tab { gap: 12px; }
-.tts-voice { flex: 0 1 auto; }
-.tts.no-voice .tts-voice { display: none; }
-
-/* Audio meter inside the tab: four ink bars on signal. Moves only while audio is really playing. */
-.tts-meter { display: flex; align-items: flex-end; gap: 3px; height: 18px; }
-.tts-meter i {
-  display: block;
-  width: 4px;
-  height: 100%;
-  background: var(--v-ink);
-  transform-origin: bottom;
-  transform: scaleY(0.3);
+.tts-head { display: flex; align-items: stretch; height: 48px; white-space: nowrap; }
+.tts-plate {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  padding: 0 20px 0 24px;
+  background: rgba(83, 252, 24, 0.88);
+  color: var(--v-ink);
+  text-shadow: none;
 }
-.tts-meter i:nth-child(2) { transform: scaleY(0.55); }
-.tts-meter i:nth-child(3) { transform: scaleY(0.4); }
+.tts-user {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-family: var(--v-display);
+  font-weight: 700;
+  font-size: 32px;
+  line-height: 48px;
+  letter-spacing: 0.01em;
+}
+.tts-voice {
+  flex: none;
+  display: flex;
+  gap: 6px;
+  max-width: 300px;
+  padding: 0 28px 0 20px;
+  background: var(--v-panel-bg);
+  font-family: var(--v-label);
+  font-weight: 600;
+  font-size: 24px;
+  line-height: 48px;
+  letter-spacing: 0.01em;
+  color: var(--v-mute);
+  clip-path: polygon(0 0, calc(100% - var(--v-cut)) 0, 100% var(--v-cut), 100% 100%, 0 100%);
+}
+.tts-voice b { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 600; color: var(--v-paper); }
+.tts.no-voice .tts-voice { display: none; }
+.tts.tts-flush .tts-voice, .tts.tts-flush.no-voice .tts-plate { flex-grow: 1; }
+
+.tts-body { padding: 18px 28px 22px 24px; background: var(--v-panel-bg); }
+.tts-text {
+  font-family: var(--v-text);
+  font-weight: 600;
+  font-size: 36px;
+  line-height: 44px; /* whole pixels, so the box and the nameplate meet without a seam */
+  letter-spacing: -0.01em;
+  color: var(--v-paper);
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 12;
+  overflow: hidden;
+}
+/* Longer messages step down so the box stays a strip, not a wall (picked by line count in overlay.js). */
+.tts.tts-m .tts-text { font-size: 30px; line-height: 38px; }
+.tts.tts-s .tts-text { font-size: 24px; line-height: 32px; letter-spacing: 0; font-weight: 550; }
+
+/* Voice meter on the nameplate. Moves only while audio is really playing. */
+.tts-meter { flex: none; display: flex; align-items: center; gap: 3px; height: 22px; }
+.tts-meter i { display: block; width: 4px; height: 100%; background: var(--v-ink); transform: scaleY(0.3); }
+.tts-meter i:nth-child(2) { transform: scaleY(0.7); }
+.tts-meter i:nth-child(3) { transform: scaleY(0.45); }
 .tts-meter i:nth-child(4) { transform: scaleY(0.2); }
 .tts.playing .tts-meter i { animation: v-meter 0.9s ease-in-out infinite; }
 .tts.playing .tts-meter i:nth-child(2) { animation-duration: 0.7s; animation-delay: -0.3s; }
 .tts.playing .tts-meter i:nth-child(3) { animation-duration: 1.1s; animation-delay: -0.6s; }
 .tts.playing .tts-meter i:nth-child(4) { animation-duration: 0.8s; animation-delay: -0.15s; }
 
-.tts-body { padding: 16px var(--v-pad) 24px; }
-.tts-user {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  font-family: var(--v-text);
-  font-weight: 700;
-  font-size: 24px;
-  line-height: 1.25;
-  letter-spacing: -0.005em;
-  color: var(--v-paper);
-}
-.tts-text {
-  margin-top: 8px;
-  font-family: var(--v-text);
-  font-weight: 550;
-  font-size: var(--v-fs-title);
-  line-height: 1.22;
-  letter-spacing: -0.012em;
-  color: var(--v-paper);
-  overflow-wrap: anywhere;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 5;
-  overflow: hidden;
-}
-/* Long messages step down the type scale so the whole message fits (class set in overlay.js). */
-.tts.tts-long .tts-text { font-size: var(--v-fs-body); line-height: 1.25; -webkit-line-clamp: 7; letter-spacing: -0.008em; }
-.tts.tts-xl .tts-text { font-size: var(--v-fs-sm); line-height: 1.3; -webkit-line-clamp: 12; letter-spacing: 0; font-weight: 500; }
+/* Enter: nameplate wipes in, the message box opens under it, then the text. overlay.js re-adds .show per message. */
+.tts.show .tts-head { animation: tts-wipe 280ms var(--v-ease) both; }
+.tts.show .tts-body { animation: tts-open 300ms var(--v-ease) 140ms both; }
+.tts.show .tts-text { animation: tts-text-in 260ms var(--v-ease) 260ms both; }
+.tts.leave { animation: tts-out 220ms ease-in both; }
+@keyframes tts-wipe { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes tts-open { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes tts-text-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes tts-out { from { opacity: 1; transform: translateX(-50%); } to { opacity: 0; transform: translateX(-50%) translateY(12px); } }
 
 /* ---------- Status (errors) ---------- */
 .status {
-  position: absolute; top: 16px; left: 16px; z-index: 20; display: none; max-width: 760px;
-  padding: 10px 16px 10px 16px;
+  position: absolute; bottom: 40px; left: 40px; z-index: 20; display: none; max-width: 520px;
+  padding: 12px 16px;
   background: var(--v-heat); color: var(--v-ink);
   font-family: var(--v-text); font-size: 20px; font-weight: 650; line-height: 1.25;
 }
 .status::before {
   content: "OVERLAY";
   margin-right: 12px;
-  font-family: var(--v-mono); font-size: 14px; font-weight: 600; letter-spacing: 0.08em;
-  vertical-align: 2px;
+  font-family: var(--v-label); font-weight: 700; letter-spacing: 0.04em;
 }
 
 /* ---------- Sound unlock prompt (only in a normal browser; OBS never shows it) ---------- */
@@ -115,12 +134,14 @@ html, body {
 .unlock-sub { margin-top: 8px; font-size: var(--v-fs-sm); color: var(--v-mute); }
 .unlock-card .v-foot { margin-top: 24px; }
 
-/* ---------- Widget zones. Widgets stack inside a zone. ---------- */
-/* Left/right columns are 520 wide; top/center are 760 wide so they never run into them. 40px safe margin. */
-.zone { position: absolute; display: flex; flex-direction: column; gap: 16px; }
-.zone-left { top: 40px; left: 40px; width: 520px; }
-.zone-right { top: 40px; right: 40px; width: 520px; align-items: stretch; }
-.zone-top { top: 16px; left: 50%; transform: translateX(-50%); width: 760px; align-items: center; }
-.zone-center { top: 136px; left: 50%; transform: translateX(-50%); width: 760px; align-items: center; }
+/* ---------- Widget zones. Widgets stack inside a zone. ----------
+   One 40px safe margin all round. Side columns are 520 wide. The centre lane is 752, which leaves 24px on each
+   side, and it holds the top zone and the centre zone in one stack so they can never cover each other. */
+.zone { display: flex; flex-direction: column; gap: 16px; }
+.zone-left, .zone-right { position: absolute; top: 40px; width: 520px; }
+.zone-left { left: 40px; }
+.zone-right { right: 40px; }
+.lane { position: absolute; top: 40px; left: 50%; transform: translateX(-50%); width: 752px; display: flex; flex-direction: column; gap: 16px; }
+.lane .zone:not(:has(> .widget.visible)) { display: none; }
 .widget { display: none; }
 .widget.visible { display: block; }

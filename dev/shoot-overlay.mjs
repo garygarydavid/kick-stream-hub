@@ -2,6 +2,7 @@
 // Usage: node dev/shoot-overlay.mjs [fixtureName ...]   (default: every file in dev/fixtures/overlay)
 // A fixture is JSON: { "features": { "<widget>": <state> }, "tts": { "username", "voice", "text" } | null, "wait": ms,
 //   "serverOffsetMs": n }  (optional: the fake server's clock runs n ms ahead of this PC, sent in the Date header)
+// BG=white or BG=black swaps the fake game for a flat background (worst cases for readability).
 // Pictures go to /tmp/shots/overlay-<fixture>.png at 1920x1080 over a fake busy game background.
 import { createRequire } from "node:module";
 import fs from "node:fs";
@@ -13,14 +14,17 @@ try { pw = require("playwright"); } catch { pw = require("/opt/node22/lib/node_m
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
 const PUB = path.join(ROOT, "public");
 const FIX = path.join(ROOT, "dev/fixtures/overlay");
-const OUT = "/tmp/shots";
+const OUT = process.env.BG ? `/tmp/shots-${process.env.BG}` : "/tmp/shots";
 fs.mkdirSync(OUT, { recursive: true });
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".png": "image/png", ".svg": "image/svg+xml" };
 
 const names = process.argv.slice(2).length ? process.argv.slice(2) : fs.readdirSync(FIX).filter((f) => f.endsWith(".json")).map((f) => f.slice(0, -5));
 const browser = await pw.chromium.launch();
 let failed = 0;
-for (const name of names) {
+const todo = [...names];
+async function shootNext() {
+  const name = todo.shift();
+  if (!name) return;
   // Times in fixtures are relative: 2099-01-01T00:MM:SSZ means "now + MM:SS",
   // 2098-12-31T23:59:SSZ means "now - (60 - SS) seconds".
   const fx = JSON.parse(
@@ -58,7 +62,9 @@ for (const name of names) {
     radial-gradient(circle at 80% 70%, #f5d020 0, transparent 30%),
     radial-gradient(circle at 60% 20%, #e8e8e8 0, transparent 25%),
     linear-gradient(135deg, #2d5016, #6b8e23 40%, #87ceeb 70%, #4a4a4a) !important;}` });
+  if (process.env.BG) await page.addStyleTag({ content: `html{background:${process.env.BG} !important;}` });
   if (fx.tts) {
+    await page.evaluate(() => document.fonts.ready);
     await page.evaluate((t) => {
       show(t); // the overlay's own TTS display function
     }, fx.tts);
@@ -69,6 +75,8 @@ for (const name of names) {
   console.log(`${errors.length ? "ERRORS" : "ok    "} ${file}${errors.length ? "\n   " + errors.join("\n   ") : ""}`);
   if (errors.length) failed++;
   await page.close();
+  return shootNext();
 }
+await Promise.all([1, 2, 3, 4].map(shootNext)); // 4 pages at a time
 await browser.close();
 process.exit(failed ? 1 : 0);

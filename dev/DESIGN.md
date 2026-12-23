@@ -2,7 +2,11 @@
 
 The full art direction is the v2 brief. This file covers how to apply it here. The reference
 implementation is the polls widget (`public/overlay/widgets/polls.{js,css}`) together with the TTS
-card (`public/overlay/index.html`, `overlay.css`). Copy their structure.
+popup (`public/overlay/index.html`, `overlay.css`). Copy their structure.
+
+The TTS popup is the one element that isn't a `.v-panel`. It is a dialogue box: a signal nameplate with the
+viewer's name and the voice meter, the voice next to it, and the message underneath. `fitTts()` in
+`overlay.js` picks the type size by line count (36, 30, 24) and trims the box to its longest line.
 
 - Tokens and components: `public/shared/theme.css`, in the section that starts at "v2 Broadcast". It
   uses the `--v-*` and `.v-*` names.
@@ -15,12 +19,12 @@ card (`public/overlay/index.html`, `overlay.css`). Copy their structure.
 ## 1. Panel markup (copy this)
 
 ```html
-<section class="v-panel v-rule-left">                 <!-- + gold | heat | paper | mute for the state -->
+<section class="v-panel">                 <!-- + gold | heat | paper | mute for the state -->
   <header class="v-head">
     <b class="v-tab">Poll</b>                            <!-- one word, uppercase via CSS -->
-    <span class="v-meta">01 · 4 options</span>          <!-- mono meta; <b> inside = paper emphasis -->
+    <span class="v-meta">4 options</span>               <!-- small label; <b> inside = paper emphasis -->
     <span class="v-spacer"></span>
-    <span class="v-meta">Closes in</span>               <!-- optional mono label before the clock -->
+    <span class="v-meta">Closes in</span>               <!-- optional label before the clock -->
     <span class="v-clock">1:34</span>                   <!-- or "Final"; add .urgent at <= 10 s -->
   </header>
   <div class="v-body">
@@ -45,12 +49,11 @@ left line. Keep anything you add on that line too.
 
 | Class | What it is |
 |---|---|
-| `.v-panel` | A solid ink panel with the 45° cut in the top-right corner. It sets `--v-accent`. |
-| `.v-panel.gold/.heat/.paper/.mute` | The state colour. The rule and the tab both follow it. |
-| `.v-rule-left` | The 3px accent rule on the left edge. Always add it. |
+| `.v-panel` | A 66% ink panel with the 45° cut in the top-right corner. It sets `--v-accent`. |
+| `.v-panel.gold/.heat/.paper/.mute` | The state colour. The tab follows it. |
 | `.v-head` | The 40px header row with a 1px rule underneath. |
 | `.v-tab` (`.signal .heat .gold .paper .mute`) | The coloured block at the top left, with Barlow 700 ink text. Its colour comes from the panel state by default. |
-| `.v-meta` | JetBrains Mono at 16px, uppercase, +0.08em tracking, mute colour. A `<b>` inside it is paper. |
+| `.v-meta` | Barlow Condensed 600 at 20px, uppercase, +0.04em tracking, mute colour. A `<b>` inside it is paper. |
 | `.v-clock` (`.urgent`) | Barlow 700 at 30px with tabular figures, right-aligned. It turns heat when urgent. |
 | `.v-spacer` | A flex spacer for the head and foot. |
 | `.v-body` / `.v-title` | Body padding / Inter Tight 650 at 28px, balanced wrapping. |
@@ -58,16 +61,16 @@ left line. Keep anything you add on that line too.
 | `.v-foot` | The footer row with a full-width rule above it. |
 | `.v-num` | Tabular figures for any font. |
 | `.v-big` | Barlow 700 with tabular figures, for numbers. Set the size yourself (26/30/34/48...). |
-| `.v-display` | Barlow 800, uppercase, for headline moments (winner names). |
+| `.v-display` | Barlow 800, uppercase, for headline moments. Add `.v-name` for usernames, which keep their own capitals. |
 | `.v-bar > i` (`.lead .heat .gold .mute`) | A flat 6px bar on an ink-2 track. The fill is paper by default and signal for `.lead`. |
-| `.v-key` | A chat command chip: mono text in a 1px paper outline with no fill. |
-| `.v-optno` (`.lead .win`) | A 28px square holding a mono number. `.lead` is paper; `.win` is gold. |
+| `.v-key` | A chat command chip, written exactly as viewers type it (`!join`), in a 1px paper outline with no fill. |
+| `.v-optno` (`.lead .win`) | A 28px square holding a number. `.lead` is paper; `.win` is gold. |
 | `.v-paper-block` | The single most important line, in ink on paper. `.v-meta` inside it turns ink. |
 | `.v-mark` | An 8px square (■) to use in place of an emoji or icon. |
 | `.v-stagger` | Any element other than a row that should stagger in. Give it `style="--i:N"`. |
 | `.v-flash` | One flash of the background to ink-2, for a changed value. |
 
-Type scale: 16 for mono meta, 22 for small body, 28 for body, 34 for titles, and 48/64/96 for display
+Type scale: 20 for labels, 22 for small body, 28 for body, 34 for titles, and 48/64/96 for display
 numbers (`--v-fs-*`). Spacing follows an 8px grid. Panel padding is `--v-pad` (24px).
 
 ## 3. Motion recipe (JS)
@@ -81,9 +84,9 @@ const key = `${state.id}:${state.status}`;
 const fresh = key !== lastKey; lastKey = key;
 
 // 2. Render the markup WITHOUT .v-enter in it, then:
-el.innerHTML = `<section class="v-panel v-rule-left">...</section>`;
+el.innerHTML = `<section class="v-panel">...</section>`;
 h.enter(el.querySelector(".v-panel"), fresh);
-//    - fresh: adds .v-enter (rule draws 180ms, panel wipes in 260ms, rows stagger 40ms apart).
+//    - fresh: adds .v-enter (panel wipes in 260ms, rows stagger 40ms apart).
 //    - not fresh but re-rendered mid-entrance (this happens: the overlay resyncs ~50ms after load):
 //      it continues the running entrance through --v-elapsed instead of cutting it off.
 //    - Use your own class for partial entrances, e.g. only the result line once a poll ends:
@@ -118,7 +121,7 @@ Never put `.v-enter` into the markup string itself. That replays the entrance on
 | Urgent (last 10 s) | keep the tab | `.v-clock.urgent` only (heat). |
 | Hype / losing side / side B | `.heat` | Prediction sides: A = `--v-side-a` (signal), B = `--v-side-b` (heat). Further outcomes use paper, mute, gold, then `--v-cool`, in that order. |
 | Winner / result / #1 / reward | `.gold` | The tab label becomes "Result" or "Winner". The winning row gets `.v-optno.win`, `.v-bar.gold` and a gold %. Put the single key line in a `.v-paper-block`. |
-| Closed with no result / cancelled / refunded | `.mute` | Footer in mono: "Poll closed · No winner". |
+| Closed with no result / cancelled / refunded | `.mute` | Footer label: "Poll closed · No winner". |
 | Neutral info | `.paper` | Use it sparingly. |
 
 Other rows of a finished panel turn mute: label, %, and bar (`.v-bar.mute`).
@@ -126,11 +129,11 @@ Other rows of a finished panel turn mute: label, %, and bar (`.v-bar.mute`).
 ## 5. Do / don't
 
 Do:
-- Write short copy in broadcast style, as mono labels: `CLOSES IN`, `FINAL`, `WINNER`, `TIE`, `ENTRIES`, `01 · 4 OPTIONS`.
+- Write short copy in broadcast style, as labels: `CLOSES IN`, `FINAL`, `WINNER`, `TIE`, `ENTRIES`, `4 OPTIONS`.
 - Truncate long names with an ellipsis (`white-space:nowrap; overflow:hidden; text-overflow:ellipsis`), or
   clamp body text to 2–3 lines with `-webkit-line-clamp`. A long username in a winner line gets one line and an ellipsis.
-- Put every number in `.v-big`, `.v-num` or mono so it never jiggles. Right-align percentages in a fixed-width column (polls uses 64px).
-- Line up every row of a widget on the same grid columns: [28px box] 12px [label] [count] [64px %].
+- Put every number in `.v-big`, or `.v-num` so it never jiggles. Right-align percentages in a fixed-width column (polls uses 72px).
+- Line up every row of a widget on the same grid columns: [28px box] 12px [label] [count] [72px %].
 - Let a paper block run edge to edge (like `.poll-result`) and keep its padding at `--v-pad`.
 
 Don't:
@@ -145,7 +148,9 @@ Don't:
 ## 6. Gotchas
 
 - `.v-panel` uses `clip-path`, so `box-shadow` doesn't show. That's intended: the brief wants flat panels.
-- With `.v-rule-left`, the panel's `::before` is taken by the rule. Use `::after` or a child element for anything else.
+- OBS can't blur the game behind the page, so `backdrop-filter` does nothing. Keep panels at `--v-panel-bg`.
+- `--v-rule` and `--v-ink-2` are see-through tints: don't use them as an opaque background.
 - Keep every id, class and data-attribute your JS queries. Only change the presentational ones.
-- The widths are 520 in the left and right zones and 760 in the top and centre zones. The TTS card is 560–800px at the bottom centre.
+- The widths are 520 in the left and right zones and 752 in the centre lane. The top and centre zones share that lane and stack.
+  The TTS popup sits at the bottom centre and is at most 752 wide.
 - Fonts load with `font-display: block` from `/shared/fonts`, and the families are self-hosted. Don't link a CDN.

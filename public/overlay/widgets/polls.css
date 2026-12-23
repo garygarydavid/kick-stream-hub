@@ -7,7 +7,7 @@
    count and percentage share one centre line. */
 .poll-opt {
   display: grid;
-  grid-template-columns: 28px minmax(0, 1fr) auto 64px;
+  grid-template-columns: 28px minmax(0, 1fr) auto 72px;
   column-gap: 12px;
   align-items: start;
   padding: 12px 0 16px;
@@ -26,9 +26,10 @@
   -webkit-line-clamp: 2;
 }
 .poll-count {
-  font-family: var(--v-mono);
+  font-family: var(--v-label);
   font-size: var(--v-fs-meta);
-  font-weight: 500;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
   line-height: 28px;
   letter-spacing: 0.02em;
   color: var(--v-mute);

@@ -21,7 +21,6 @@
     return "First to type it wins";
   }
 
-  const pad2 = (n) => String(n ?? "").padStart(2, "0");
 
   function head(tab, meta, right = "") {
     return `<header class="v-head"><b class="v-tab">${tab}</b><span class="v-meta">${meta}</span><span class="v-spacer"></span>${right}</header>`;
@@ -29,12 +28,12 @@
 
   function roundHtml(r, h) {
     const title = roundTitle(r);
-    const prize = r.reward > 0 ? ` · <b class="games-prize">+${h.fmt(r.reward)}</b> pts` : "";
+    const prize = r.reward > 0 ? `<b class="games-prize">+${h.fmt(r.reward)}</b> pts` : "";
     if (r.status === "open") {
       const left = h.secondsLeft(r.ends_at);
       const bigWord = r.kind === "word" ? " games-word v-display" : " v-title";
-      return `<section class="v-panel v-rule-left games-card games-round">
-        ${head(title, `${pad2(r.id)}${prize}`, `<b class="v-clock games-clock">${h.clock(left)}</b>`)}
+      return `<section class="v-panel games-card games-round">
+        ${head(title, prize, `<b class="v-clock games-clock">${h.clock(left)}</b>`)}
         <div class="v-body">
           <div class="games-prompt${bigWord} v-stagger" style="--i:0">${h.esc(r.prompt)}</div>
           <div class="v-bar games-bar v-stagger" style="--i:1"><i style="width:${pct(r, h)}%"></i></div>
@@ -43,15 +42,15 @@
       </section>`;
     }
     if (r.status === "won") {
-      return `<section class="v-panel v-rule-left gold games-card games-result games-win">
-        ${head("Winner", `${title}${prize}`)}
+      return `<section class="v-panel gold games-card games-result games-win">
+        ${head("Winner", `${title}${prize ? ` · ${prize}` : ""}`)}
         <div class="v-paper-block games-winner-line v-stagger" style="--i:0">
-          <span class="v-meta">Winner</span><span class="games-winner v-display">${h.esc(r.winner || "")}</span></div>
+          <span class="games-winner v-display v-name">${h.esc(r.winner || "")}</span></div>
         <footer class="v-foot games-answer-line v-stagger" style="--i:1">
           <span class="v-meta">Answer</span><b class="games-answer">${h.esc(r.answer || "")}</b></footer>
       </section>`;
     }
-    return `<section class="v-panel v-rule-left mute games-card games-result games-timeout">
+    return `<section class="v-panel mute games-card games-result games-timeout">
       ${head(r.status === "timeout" ? "Time" : "Over", `${title} · No winner`)}
       <div class="v-body">
         <span class="v-meta games-was v-stagger" style="--i:0">The answer was</span>
@@ -72,7 +71,7 @@
     const line = duel
       ? `<b>${h.esc(e.user)}</b> <span class="v-meta">beat</span> <b>${h.esc(e.other || "")}</b>`
       : `<b>${h.esc(e.user)}</b> <span class="v-meta">won a gamble</span>`;
-    return `<section class="v-panel v-rule-left ${duel ? "heat games-duel" : "gold games-bigwin"} games-card games-event">
+    return `<section class="v-panel ${duel ? "heat games-duel" : "gold games-bigwin"} games-card games-event">
       ${head(duel ? "Duel" : "Big win", duel ? "Result" : "Gamble")}
       <div class="v-body games-event-body">
         <div class="games-event-line v-stagger" style="--i:0">${line}</div>

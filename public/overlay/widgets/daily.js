@@ -45,15 +45,15 @@
   function cardHtml(e, h) {
     const best = e.kind !== "milestone";
     const foot = best
-      ? `<span class="v-meta">Personal best</span>`
+      ? "" // the header already says it
       : `<b class="v-big daily-pts">+${h.fmt(e.reward)}</b><span class="v-meta">pts</span>${e.bonus ? `<span class="v-spacer"></span><span class="v-meta daily-bonus">Incl. <b>${h.fmt(e.bonus)}</b> bonus</span>` : ""}`;
-    return `<section class="v-panel v-rule-left ${best ? "gold daily-best" : "heat daily-milestone"} daily-card">
+    return `<section class="v-panel ${best ? "gold daily-best" : "heat daily-milestone"} daily-card">
       <header class="v-head"><b class="v-tab">${best ? "Record" : "Streak"}</b><span class="v-meta">${best ? "New best streak" : "Milestone"}</span></header>
       <div class="v-body daily-body">
         <b class="daily-n v-big v-stagger" style="--i:0">${h.fmt(e.streak)}</b>
         <div class="daily-who v-stagger" style="--i:1"><span class="v-meta">Day streak</span><span class="daily-user">${h.esc(e.user)}</span></div>
       </div>
-      <footer class="v-foot v-stagger" style="--i:2">${foot}</footer>
+      ${foot ? `<footer class="v-foot v-stagger" style="--i:2">${foot}</footer>` : ""}
     </section>`;
   }
 
@@ -82,7 +82,7 @@
       const bump = still && shownClaims !== state.claims_today;
       el.insertAdjacentHTML(
         "beforeend",
-        `<section class="v-panel v-rule-left daily-pill"><header class="v-head">
+        `<section class="v-panel daily-pill"><header class="v-head">
           <b class="v-tab">Daily</b><span class="v-meta daily-pill-label">Claims today</span>
           <b class="v-big daily-pill-n">${h.fmt(state.claims_today)}</b>
           <span class="v-spacer"></span><b class="v-key">!daily</b>

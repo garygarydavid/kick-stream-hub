@@ -19,21 +19,23 @@
   <!-- Stage 3 widgets render into these zones (see HubOverlay.register in overlay.js). -->
   <div id="zone-left" class="zone zone-left"></div>
   <div id="zone-right" class="zone zone-right"></div>
-  <div id="zone-center" class="zone zone-center"></div>
-  <div id="zone-top" class="zone zone-top"></div>
-  <div id="tts" class="tts v-panel v-rule-left" aria-live="polite">
-    <header class="v-head">
-      <b class="v-tab">TTS<span class="tts-meter" aria-hidden="true"><i></i><i></i><i></i><i></i></span></b>
-      <span class="v-meta tts-voice">Voice&nbsp;&nbsp;<b id="tts-voice"></b></span>
-    </header>
-    <div class="tts-body">
-      <div id="tts-user" class="tts-user"></div>
-      <div id="tts-text" class="tts-text"></div>
+  <div class="lane">
+    <div id="zone-top" class="zone"></div>
+    <div id="zone-center" class="zone"></div>
+  </div>
+  <div id="tts" class="tts" aria-live="polite">
+    <div class="tts-head">
+      <div class="tts-plate">
+        <span class="tts-meter" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+        <span id="tts-user" class="tts-user"></span>
+      </div>
+      <div class="tts-voice"><b id="tts-voice"></b> voice</div>
     </div>
+    <div class="tts-body"><div id="tts-text" class="tts-text"></div></div>
   </div>
   <div id="status" class="status"></div>
   <div id="unlock" class="unlock">
-    <section class="unlock-card v-panel v-rule-left v-enter">
+    <section class="unlock-card v-panel v-enter">
       <header class="v-head"><b class="v-tab">Sound</b><span class="v-meta">TTS · browser only</span></header>
       <div class="unlock-body">
         <div class="unlock-title">Click anywhere to turn on TTS sound</div>

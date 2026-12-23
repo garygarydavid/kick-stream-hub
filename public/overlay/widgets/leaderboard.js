@@ -19,10 +19,10 @@
         <li class="v-row lb-row${r.rank === 1 ? " first" : ""}" style="--i:${i + 1}">
           <span class="v-optno lb-place${r.rank === 1 ? " win" : r.rank <= 3 ? " lead" : ""}">${r.rank}</span>
           <span class="lb-name">${h.esc(r.username)}</span>
-          <b class="lb-val v-big">${h.fmt(isMsgs ? r.messages : r.points)}</b><span class="v-meta lb-unit">${isMsgs ? "msgs" : "pts"}</span>
+          <b class="lb-val v-big">${h.fmt(isMsgs ? r.messages : r.points)}</b>
         </li>`).join("")
       : `<li class="v-row lb-empty" style="--i:1"><span class="v-meta">No entries yet</span></li>`;
-    return `<section class="v-panel v-rule-left gold lb-board">
+    return `<section class="v-panel gold lb-board">
       <header class="v-head">
         <b class="v-tab">Leaders</b>
         <span class="v-meta">${rows.length ? `Top ${rows.length} · ` : ""}${isMsgs ? "Messages" : "Points"}</span>
@@ -49,9 +49,9 @@
       if (!board || !board.innerHTML) widgetEl.classList.remove("visible");
       return;
     }
-    slot.innerHTML = `<section class="v-panel v-rule-left gold lb-rankup">
+    slot.innerHTML = `<section class="v-panel gold lb-rankup">
       <header class="v-head"><b class="v-tab">Rank up</b><span class="v-meta">Chat rank</span></header>
-      <div class="v-body lb-rk-body"><div class="lb-rk-name v-display v-stagger" style="--i:0">${h.esc(cardNow.username)}</div></div>
+      <div class="v-body lb-rk-body"><div class="lb-rk-name v-display v-name v-stagger" style="--i:0">${h.esc(cardNow.username)}</div></div>
       <div class="v-paper-block lb-rk-tier v-stagger" style="--i:1"><span class="v-meta">Now</span><b class="v-display">${h.esc(cardNow.tier)}</b></div>
     </section>`;
     // Always a new card: play the full entrance (own class list, so the board's entrance memory is untouched).
