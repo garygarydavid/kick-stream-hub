@@ -65,6 +65,7 @@ html, body {
 }
 .tts-voice b { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 600; color: var(--v-paper); }
 .tts.no-voice .tts-voice { display: none; }
+.tts.tts-flush .tts-voice, .tts.tts-flush.no-voice .tts-plate { flex-grow: 1; }
 
 .tts-body { padding: 18px 28px 22px 24px; background: var(--v-panel-bg); }
 .tts-text {

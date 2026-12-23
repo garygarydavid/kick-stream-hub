@@ -84,7 +84,11 @@ function fitTts() {
   range.selectNodeContents(text);
   const lines = [...range.getClientRects()];
   if (lines.length) text.style.width = `${Math.ceil(Math.max(...lines.map((r) => r.right)) - Math.min(...lines.map((r) => r.left))) + 1}px`;
-  card.style.width = `${2 * Math.ceil(card.offsetWidth / 2)}px`; // even width: centring never lands on half a pixel (blurry text)
+  card.style.width = `${2 * Math.ceil(card.getBoundingClientRect().width / 2 + 0.5)}px`; // even width: centring never lands on half a pixel (blurry text)
+  // A name row almost as wide as the box runs to its edge: a step of a few pixels looks like a mistake.
+  card.classList.remove("tts-flush");
+  const rowEnd = Math.max(...[...card.querySelector(".tts-head").children].map((n) => n.getBoundingClientRect().right));
+  card.classList.toggle("tts-flush", card.getBoundingClientRect().right - rowEnd < 24);
 }
 // Sizes are measured, so load the TTS fonts up front instead of on the first message.
 Promise.all(['600 36px "Inter Tight"', '700 32px "Barlow Condensed"', '600 24px "Barlow Condensed"'].map((f) => document.fonts.load(f)))
