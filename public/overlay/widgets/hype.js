@@ -56,7 +56,7 @@
         const key = `boost:${state.boost.until}`;
         const freshBoost = key !== lastKey;
         lastKey = key;
-        el.innerHTML = `<div class="hype-solo"><section class="v-panel v-rule-left gold hype-solo-card">
+        el.innerHTML = `<div class="hype-solo"><section class="v-panel gold hype-solo-card">
           <header class="v-head">
             <b class="v-tab">Boost</b>
             <span class="v-meta">Active · <b class="hype-boost">${h.esc(boostLabel(state.boost.multiplier))}</b></span>
@@ -81,7 +81,7 @@
         const freshEnd = key !== lastKey;
         lastKey = key;
         el.innerHTML = `
-          <section class="v-panel v-rule-left mute hype-card hype-ended">
+          <section class="v-panel mute hype-card hype-ended">
             <header class="v-head">
               <b class="v-tab">Hype train</b>
               <span class="v-meta">Over</span>
@@ -129,7 +129,7 @@
       let pips = "";
       for (let i = 1; i <= max; i++) pips += `<i class="hype-pip" data-lv="${i}"></i>`;
       el.innerHTML = `
-        <section class="v-panel v-rule-left heat hype-card">
+        <section class="v-panel heat hype-card">
           <header class="v-head">
             <b class="v-tab">Hype train</b>
             <span class="v-meta">Level <b class="hype-lvl-meta"></b> / ${max}</span>

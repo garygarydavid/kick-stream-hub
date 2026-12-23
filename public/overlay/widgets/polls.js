@@ -7,7 +7,6 @@
   let lastId = null;
 
   const pct = (n, total) => (total ? Math.round((n / total) * 100) : 0);
-  const pad2 = (n) => String(n ?? "").padStart(2, "0");
   const plural = (n, one, many) => (n === 1 ? one : many);
 
   // Index of the single option in front, or -1 (nobody voted, or a tie at the top).
@@ -49,8 +48,8 @@
 
       // Header: tab, meta, clock (or FINAL).
       const meta = ended
-        ? `${pad2(state.id)} · <b>${h.fmt(total)}</b> ${plural(total, "vote", "votes")}`
-        : `${pad2(state.id)} · ${n} ${plural(n, "option", "options")}`;
+        ? `<b>${h.fmt(total)}</b> ${plural(total, "vote", "votes")}`
+        : `${n} ${plural(n, "option", "options")}`;
       const right = ended
         ? `<span class="v-clock poll-final">Final</span>`
         : state.ends_at
@@ -103,7 +102,7 @@
       const prevTotal = fresh ? null : el.querySelector(".poll-total")?.dataset.v;
 
       el.innerHTML = `
-        <section class="v-panel v-rule-left poll${tone ? ` ${tone}` : ""}${ended ? " poll-ended" : ""}">
+        <section class="v-panel poll${tone ? ` ${tone}` : ""}${ended ? " poll-ended" : ""}">
           <header class="v-head">
             <b class="v-tab">${ended ? "Result" : "Poll"}</b>
             <span class="v-meta poll-meta">${meta}</span>

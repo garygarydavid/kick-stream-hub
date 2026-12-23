@@ -8,7 +8,6 @@
   let hideTimer = null;
   let lastKey = null;
   let lastId = null;
-  const pad2 = (n) => String(n ?? "").padStart(2, "0");
 
   function clearTimers() {
     clearInterval(countdown);
@@ -99,10 +98,9 @@
     const prevPct = fresh ? [] : Array.from(el.querySelectorAll(".pred-pct")).map((b) => b.textContent);
     const prevPool = fresh ? null : el.querySelector(".pred-pool")?.textContent;
 
-    el.innerHTML = `<section class="v-panel v-rule-left pred-card${tone ? ` ${tone}` : ""}${done ? " pred-done" : ""}">
+    el.innerHTML = `<section class="v-panel pred-card${tone ? ` ${tone}` : ""}${done ? " pred-done" : ""}">
       <header class="v-head">
         <b class="v-tab">${tab}</b>
-        <span class="v-meta">${pad2(s.id)}</span>
         <span class="v-spacer"></span>
         ${right}
       </header>

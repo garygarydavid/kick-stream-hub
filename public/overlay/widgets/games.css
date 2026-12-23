@@ -12,13 +12,14 @@
 
 /* Result */
 .games-winner-line {
-  display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 16px;
+  display: grid; grid-template-columns: minmax(0, 1fr); align-items: center;
   min-height: 64px; padding: 12px var(--v-pad);
 }
-.games-winner { font-size: var(--v-fs-title); line-height: 1.05; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.games-winner { font-size: var(--v-fs-title); line-height: 1.2; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .games-answer-line { min-width: 0; }
 .games-answer { min-width: 0; font-family: var(--v-text); font-size: var(--v-fs-sm); font-weight: 650; color: var(--v-paper);
   overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.games-timeout .v-body { padding-bottom: var(--v-pad); }
 .games-timeout .games-was { display: block; }
 .games-timeout .games-answer { margin-top: 8px; font-family: var(--v-display); font-size: var(--v-fs-title); color: var(--v-paper); }
 

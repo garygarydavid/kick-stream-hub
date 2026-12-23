@@ -1,4 +1,4 @@
-/* hype meter widget (zone "top", 760px). v2 "Broadcast": building blocks (.v-*) live in /shared/theme.css. */
+/* hype meter widget (zone "top", 752px). v2 "Broadcast": building blocks (.v-*) live in /shared/theme.css. */
 .widget-hype { width: 100%; }
 .widget.widget-hype:empty { display: none; }
 .hype-card { position: relative; width: 100%; box-sizing: border-box; }
@@ -11,6 +11,7 @@
 .hype-bar { position: relative; height: 16px; background: var(--v-ink-2); overflow: hidden; }
 .hype-fill { height: 100%; width: 0; background: var(--v-paper); transition: width .6s var(--v-ease); }
 .hype-bar-label { display: flex; align-items: center; gap: 16px; margin-top: 12px; }
+.hype-bar-label .v-spacer { flex: 1; }
 .hype-pct { color: var(--v-paper); }
 
 /* Level steps: one square segment per level */
@@ -18,7 +19,7 @@
 .hype-pip { width: 16px; height: 8px; background: var(--v-ink-2); transition: background .4s ease; }
 .hype-pip.on { background: var(--v-paper); }
 .hype-pip.next { background: transparent; box-shadow: inset 0 0 0 1px var(--v-paper); }
-.hype-flames { font-family: var(--v-mono); font-size: 14px; letter-spacing: 0.2em; line-height: 1; color: var(--v-heat); }
+.hype-flames { font-family: var(--v-text); font-size: 14px; letter-spacing: 0.2em; line-height: 1; color: var(--v-heat); }
 .hype-flames:empty { display: none; }
 
 /* Boost in the header */
@@ -37,7 +38,7 @@
 /* ---------- level-up line: a paper block over the meter body for ~6 s ----------
    --cele-out = when it leaves, set by hype.js so a refresh mid-celebration keeps the same end. */
 .hype-cele {
-  position: absolute; left: var(--v-accent-w, 3px); right: 0; bottom: 0; top: var(--v-head-h, 40px); z-index: 3;
+  position: absolute; left: 0; right: 0; bottom: 0; top: var(--v-head-h, 40px); z-index: 3;
   display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: center; align-items: baseline; column-gap: 24px; row-gap: 8px;
   padding: 0 var(--v-pad);
   white-space: nowrap; overflow: hidden; pointer-events: none;

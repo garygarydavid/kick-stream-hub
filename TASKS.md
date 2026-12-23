@@ -12,6 +12,7 @@ Two AI tools work on this repo. To avoid overwriting each other:
 |---|---|---|
 | Custom chat commands (dashboard tab + !addcom/!editcom/!delcom for mods), migration 015 | Claude | done (015 applied) |
 | Live chat through the OBS overlay (Kick webhooks arrive late), now on Kick's current feed. Touches `src/livechat.ts`, `src/index.ts`, `src/overlay.ts`, `src/chat.ts`, `wrangler.jsonc` | Claude | in review |
+| TTS popup revamp and overlay polish. Touches `public/overlay/`, `public/shared/theme.css` (v2 section only) | Claude | in review |
 | Overlay redesign v2 "Broadcast" (see `dev/DESIGN.md` on branch `overlay-v2`). Done: theme, TTS card, polls. Left: predictions, giveaways, games, daily, leaderboard, hype, then dashboard to match | Claude | overlay done and live; dashboard restyle to match still open |
 
 Applied migrations: 001-013, 015. Written, not applied (gary declined): 014. Next free: 016 (015 = custom commands).

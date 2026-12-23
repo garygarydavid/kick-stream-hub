@@ -54,8 +54,7 @@
     const prevCount = fresh ? null : (el.querySelector(".gw-count") || {}).textContent;
 
     const n = Number(s.entries) || 0;
-    const pad2 = (x) => String(x ?? "").padStart(2, "0");
-    const pts = Number(s.prize_points) > 0 ? `<span class="v-meta gw-points">+<b>${h.fmt(s.prize_points)}</b> points</span>` : "";
+      const pts = Number(s.prize_points) > 0 ? `<span class="v-meta gw-points">+<b>${h.fmt(s.prize_points)}</b> points</span>` : "";
     const prize = `<h3 class="v-display gw-prize v-stagger" style="--i:0">${h.esc(s.prize)}</h3>`;
     const entries = `<b class="v-big gw-count" data-v="${n}">${h.fmt(n)}</b><span class="v-meta">${n === 1 ? "entry" : "entries"}</span>`;
     let tab = "Giveaway";
@@ -90,15 +89,14 @@
       foot = `<ol class="gw-slots">${winners
         .map(
           (w, i) => `<li class="v-row gw-slot" data-id="${w.id}" style="--i:${i + 2}">
-              <span class="v-optno">${i + 1}</span><span class="gw-name v-display"></span>
+              <span class="v-optno">${i + 1}</span><span class="gw-name v-display v-name"></span>
               <span class="v-meta gw-status"></span><span class="v-clock gw-claim"></span></li>`,
         )
         .join("")}</ol>`;
     }
-    el.innerHTML = `<section class="v-panel v-rule-left gw gw-${h.esc(s.status)}${tone ? ` ${tone}` : ""}">
+    el.innerHTML = `<section class="v-panel gw gw-${h.esc(s.status)}${tone ? ` ${tone}` : ""}">
       <header class="v-head">
         <b class="v-tab">${tab}</b>
-        <span class="v-meta">${pad2(s.id)}</span>
         <span class="v-spacer"></span>
         ${right}
       </header>

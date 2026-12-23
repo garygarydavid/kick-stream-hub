@@ -1,5 +1,5 @@
-/* giveaways overlay widget (center zone, 760px). v2 "Broadcast": building blocks (.v-*) live in /shared/theme.css. */
-.widget-giveaways { width: 760px; }
+/* giveaways overlay widget (center zone, 752px). v2 "Broadcast": building blocks (.v-*) live in /shared/theme.css. */
+.widget-giveaways { width: 100%; }
 .gw .v-body { padding-bottom: 16px; }
 .gw-prize { margin: 0; font-size: 56px; line-height: 1.05; color: var(--v-paper); overflow-wrap: anywhere;
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
@@ -13,10 +13,10 @@
 .gw-slots { margin: 0; padding: 0 var(--v-pad) 8px; list-style: none; }
 .gw-slot {
   display: flex; gap: 12px; align-items: center;
-  padding: 16px 0; border-top: 1px solid var(--v-rule); transition: opacity 0.3s;
+  padding: 12px 0; border-top: 1px solid var(--v-rule); transition: opacity 0.3s;
 }
 .gw-slot:first-child { border-top: 1px solid var(--v-rule); }
-.gw-name { font-size: var(--v-fs-d1); line-height: 1.05; min-height: 1.05em; color: var(--v-paper); flex: 1; min-width: 0;
+.gw-name { font-size: var(--v-fs-d1); line-height: 1.2; min-height: 1.2em; color: var(--v-paper); flex: 1; min-width: 0;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .gw-claim:empty { display: none; }
 .gw-slot.spinning .gw-name { color: var(--v-mute); }
