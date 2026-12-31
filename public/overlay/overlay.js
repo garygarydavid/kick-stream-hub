@@ -374,6 +374,8 @@ window.HubOverlay = {
     (document.getElementById(`zone-${def.zone || "right"}`) || document.body).appendChild(el);
     widgets[name] = { ...def, el };
   },
+  now: helpers.now,
+  enter: helpers.enter,
   start: () => start().catch((e) => status(String(e.message || e))),
 };
 
