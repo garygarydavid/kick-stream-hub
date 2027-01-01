@@ -10,7 +10,6 @@ Two AI tools work on this repo. To avoid overwriting each other:
 
 | Task | Owner | Status |
 |---|---|---|
-| New Year's Eve strip on the overlay (`public/overlay/newyear.{js,css}`), shows itself only that night | Claude | in review |
 | Custom chat commands (dashboard tab + !addcom/!editcom/!delcom for mods), migration 015 | Claude | done (015 applied) |
 | Live chat through the OBS overlay (Kick webhooks arrive late), now on Kick's current feed. Touches `src/livechat.ts`, `src/index.ts`, `src/overlay.ts`, `src/chat.ts`, `wrangler.jsonc` | Claude | in review |
 | TTS popup revamp and overlay polish. Touches `public/overlay/`, `public/shared/theme.css` (v2 section only) | Claude | in review |
