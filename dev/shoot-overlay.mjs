@@ -2,7 +2,6 @@
 // Usage: node dev/shoot-overlay.mjs [fixtureName ...]   (default: every file in dev/fixtures/overlay)
 // A fixture is JSON: { "features": { "<widget>": <state> }, "tts": { "username", "voice", "text" } | null, "wait": ms,
 //   "serverOffsetMs": n }  (optional: the fake server's clock runs n ms ahead of this PC, sent in the Date header)
-//   "at": ISO time  (optional: like serverOffsetMs, but the fake server's clock starts at this moment)
 // BG=white or BG=black swaps the fake game for a flat background (worst cases for readability).
 // Pictures go to /tmp/shots/overlay-<fixture>.png at 1920x1080 over a fake busy game background.
 import { createRequire } from "node:module";
@@ -33,7 +32,6 @@ async function shootNext() {
       .replace(/2099-01-01T00:(\d\d):(\d\d)(?:\.000)?Z/g, (_, m, s2) => new Date(Date.now() + (m * 60 + +s2) * 1000).toISOString())
       .replace(/2098-12-31T23:59:(\d\d)Z/g, (_, s2) => new Date(Date.now() - (60 - s2) * 1000).toISOString()),
   );
-  if (fx.at) fx.serverOffsetMs = Date.parse(fx.at) - Date.now();
   const page = await browser.newPage({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 });
   const errors = [];
   page.on("pageerror", (e) => errors.push(String(e)));
